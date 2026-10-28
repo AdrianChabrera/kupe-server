@@ -2,6 +2,8 @@ using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries.Dtos;
 using Microsoft.EntityFrameworkCore;
 
+namespace KupeServer.Api.Features.Countries;
+
 public class CountriesService(AppDbContext context)
 {
     public async Task<List<CountryResponseDto>> findAllCountries(CancellationToken ct)

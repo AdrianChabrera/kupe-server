@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users { get; set; } = null!;
+    public DbSet<TravelStyle> TravelStyles { get; set; } = null!;
     public DbSet<ExternalIdentity> ExternalIdentities { get; set; } = null!;
     public DbSet<Country> Countries { get; set; } = null!;
     public DbSet<Place> Places { get; set; } = null!;

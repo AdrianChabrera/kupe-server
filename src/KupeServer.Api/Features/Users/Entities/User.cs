@@ -16,7 +16,8 @@ public class User
 
     public Guid? CountryId { get; set; }
     public Country? Country { get; set; }
+    public string? TravelStyleCode { get; set; }
+    public TravelStyle? TravelStyle { get; set; }
     public ICollection<UserLanguage> Languages { get; set; } = [];
-
     public ICollection<ExternalIdentity> ExternalIdentities { get; set; } = [];
 }

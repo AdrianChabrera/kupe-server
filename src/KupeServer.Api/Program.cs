@@ -2,6 +2,8 @@ using System.Security.Claims;
 using KupeServer.Api.Common.Middleware;
 using KupeServer.Api.Data;
 using KupeServer.Api.Features.Auth;
+using KupeServer.Api.Features.Users;
+using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Countries.Data;
 using KupeServer.Api.Features.Users.Entities;
 using KupeServer.Api.Common.Extensions;
@@ -53,6 +55,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UsersService>();
 builder.Services.AddScoped<CountriesService>();
 
 builder.Services.AddDataProtection().SetApplicationName("KupeServer");

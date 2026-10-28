@@ -55,18 +55,19 @@ public class GlobalExceptionHandler : IExceptionHandler
     {
         return exception switch
         {
-            UsernameAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
-            EmailAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
+            UnsupportedExternalProviderException => (StatusCodes.Status400BadRequest, exception.Message),
+            InvalidRegistrationTokenException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidCredentialsException => (StatusCodes.Status401Unauthorized, exception.Message),
             InvalidRefreshTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
-            UnsupportedExternalProviderException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidExternalTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
             ExternalEmailNotVerifiedException => (StatusCodes.Status401Unauthorized, exception.Message),
-            ExternalEmailConflictException => (StatusCodes.Status409Conflict, exception.Message),
-            ExternalIdentityAlreadyLinkedException => (StatusCodes.Status409Conflict, exception.Message),
-            InvalidRegistrationTokenException => (StatusCodes.Status400BadRequest, exception.Message),
             CountryNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             LanguageNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+            TravelStyleNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+            UsernameAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
+            EmailAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
+            ExternalEmailConflictException => (StatusCodes.Status409Conflict, exception.Message),
+            ExternalIdentityAlreadyLinkedException => (StatusCodes.Status409Conflict, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };
     }

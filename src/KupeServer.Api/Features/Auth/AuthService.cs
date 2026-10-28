@@ -68,8 +68,9 @@ public class AuthService(
     {
         var pending = ReadRegistrationToken(request.RegistrationToken);
         var languageIds = request.LanguageIds?.Distinct().ToList() ?? [];
+        var travelStyleCode = string.IsNullOrWhiteSpace(request.TravelStyleCode) ? null : request.TravelStyleCode.Trim();
 
-        await EnsureProfileDataIsValid(request.CountryId, languageIds, ct);
+        await EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, ct);
 
         if (await context.Users.AnyAsync(u => u.Email == pending.Email, ct))
         {
@@ -94,7 +95,8 @@ public class AuthService(
             Email = pending.Email,
             PasswordHash = pending.PasswordHash,
             Role = UserRole.User,
-            CountryId = request.CountryId
+            CountryId = request.CountryId,
+            TravelStyleCode = travelStyleCode
         };
 
         foreach (var languageId in languageIds)
@@ -145,12 +147,16 @@ public class AuthService(
         }
     }
 
-    private async Task EnsureProfileDataIsValid(Guid? countryId, List<Guid> languageIds, CancellationToken ct)
+    private async Task EnsureProfileDataIsValid(Guid? countryId, List<Guid> languageIds, string? travelStyleCode, CancellationToken ct)
     {
         if (countryId is { } id && !(await context.Countries.AnyAsync(c => c.Id == id, ct)))
         {
             throw new CountryNotFoundException(id);
         }
+
+        if (travelStyleCode is not null
+            && !await context.TravelStyles.AnyAsync(s => s.Code == travelStyleCode, ct))
+            throw new TravelStyleNotFoundException(travelStyleCode);
 
         if (languageIds.Count == 0)
         {

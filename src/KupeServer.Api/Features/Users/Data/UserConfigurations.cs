@@ -15,6 +15,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .WithMany()
             .HasForeignKey(x => x.CountryId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        e.HasOne(x => x.TravelStyle)
+            .WithMany()
+            .HasForeignKey(x => x.TravelStyleCode)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -35,5 +40,22 @@ public class UserLanguageConfiguration : IEntityTypeConfiguration<UserLanguage>
             .WithMany()
             .HasForeignKey(x => x.LanguageId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class TravelStyleConfiguration : IEntityTypeConfiguration<TravelStyle>
+{
+    public void Configure(EntityTypeBuilder<TravelStyle> e)
+    {
+        e.ToTable("travel_style");
+        e.HasKey(x => x.Code);
+        e.Property(x => x.Code).HasMaxLength(50);
+
+        e.HasData(
+            new TravelStyle { Code = "adventurer" },
+            new TravelStyle { Code = "planner" },
+            new TravelStyle { Code = "relaxer" },
+            new TravelStyle { Code = "improviser" }
+        );
     }
 }

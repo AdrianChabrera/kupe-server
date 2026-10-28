@@ -147,7 +147,6 @@ public static class GeoNamesImporter
               AND EXISTS (SELECT 1 FROM country c WHERE c.iso2 = sc.iso2)
             ON CONFLICT (code) DO NOTHING;
 
-            -- Nombre en inglés: se busca por ISO 639-1, luego 639-3 y luego 639-2
             UPDATE language l
             SET name = COALESCE(
                 (SELECT sc.name FROM staging_language_code sc WHERE sc.iso1 = l.code LIMIT 1),

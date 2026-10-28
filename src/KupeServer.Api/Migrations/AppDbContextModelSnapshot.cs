@@ -370,6 +370,10 @@ namespace KupeServer.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("role");
 
+                    b.Property<string>("TravelStyleCode")
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("travel_style_code");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasColumnType("text")
@@ -384,6 +388,9 @@ namespace KupeServer.Api.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
+
+                    b.HasIndex("TravelStyleCode")
+                        .HasDatabaseName("ix_users_travel_style_code");
 
                     b.HasIndex("Username")
                         .IsUnique()
@@ -409,6 +416,37 @@ namespace KupeServer.Api.Migrations
                         .HasDatabaseName("ix_user_language_language_id");
 
                     b.ToTable("user_language", (string)null);
+                });
+
+            modelBuilder.Entity("TravelStyle", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.HasKey("Code")
+                        .HasName("pk_travel_style");
+
+                    b.ToTable("travel_style", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "adventurer"
+                        },
+                        new
+                        {
+                            Code = "planner"
+                        },
+                        new
+                        {
+                            Code = "relaxer"
+                        },
+                        new
+                        {
+                            Code = "improviser"
+                        });
                 });
 
             modelBuilder.Entity("KupeServer.Api.Features.Auth.Entities.ExternalIdentity", b =>
@@ -476,7 +514,15 @@ namespace KupeServer.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_users_countries_country_id");
 
+                    b.HasOne("TravelStyle", "TravelStyle")
+                        .WithMany()
+                        .HasForeignKey("TravelStyleCode")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_users_travel_style_travel_style_code");
+
                     b.Navigation("Country");
+
+                    b.Navigation("TravelStyle");
                 });
 
             modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.UserLanguage", b =>

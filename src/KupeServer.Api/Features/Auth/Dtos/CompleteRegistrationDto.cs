@@ -14,6 +14,9 @@ public class CompleteRegistrationDto
 
     public Guid? CountryId { get; set; }
 
+    [MaxLength(50, ErrorMessage = "Travel style code is too long.")]
+    public string? TravelStyleCode { get; set; } 
+
     [MaxLength(20, ErrorMessage = "You can select up to 20 languages.")]
     public List<Guid>? LanguageIds { get; set; }
 }
