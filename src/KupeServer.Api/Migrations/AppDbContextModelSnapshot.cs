@@ -338,6 +338,105 @@ namespace KupeServer.Api.Migrations
                     b.ToTable("place_name", (string)null);
                 });
 
+            modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.TravelInterest", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.HasKey("Code")
+                        .HasName("pk_travel_interest");
+
+                    b.ToTable("travel_interest", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "food"
+                        },
+                        new
+                        {
+                            Code = "museums"
+                        },
+                        new
+                        {
+                            Code = "hiking"
+                        },
+                        new
+                        {
+                            Code = "traditions"
+                        },
+                        new
+                        {
+                            Code = "cities"
+                        },
+                        new
+                        {
+                            Code = "photography"
+                        },
+                        new
+                        {
+                            Code = "architecture"
+                        },
+                        new
+                        {
+                            Code = "shops"
+                        },
+                        new
+                        {
+                            Code = "towns"
+                        },
+                        new
+                        {
+                            Code = "sports"
+                        },
+                        new
+                        {
+                            Code = "theme_parks"
+                        },
+                        new
+                        {
+                            Code = "road_trips"
+                        },
+                        new
+                        {
+                            Code = "parties"
+                        },
+                        new
+                        {
+                            Code = "beaches"
+                        },
+                        new
+                        {
+                            Code = "temples"
+                        },
+                        new
+                        {
+                            Code = "art"
+                        },
+                        new
+                        {
+                            Code = "castles"
+                        },
+                        new
+                        {
+                            Code = "ruins"
+                        },
+                        new
+                        {
+                            Code = "caves"
+                        },
+                        new
+                        {
+                            Code = "luxury"
+                        },
+                        new
+                        {
+                            Code = "festivals"
+                        });
+                });
+
             modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -348,6 +447,10 @@ namespace KupeServer.Api.Migrations
                     b.Property<Guid?>("CountryId")
                         .HasColumnType("uuid")
                         .HasColumnName("country_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -373,6 +476,10 @@ namespace KupeServer.Api.Migrations
                     b.Property<string>("TravelStyleCode")
                         .HasColumnType("character varying(50)")
                         .HasColumnName("travel_style_code");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -416,6 +523,25 @@ namespace KupeServer.Api.Migrations
                         .HasDatabaseName("ix_user_language_language_id");
 
                     b.ToTable("user_language", (string)null);
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.UserTravelInterest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("TravelInterestCode")
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("travel_interest_code");
+
+                    b.HasKey("UserId", "TravelInterestCode")
+                        .HasName("pk_user_travel_interest");
+
+                    b.HasIndex("TravelInterestCode")
+                        .HasDatabaseName("ix_user_travel_interest_travel_interest_code");
+
+                    b.ToTable("user_travel_interest", (string)null);
                 });
 
             modelBuilder.Entity("TravelStyle", b =>
@@ -546,6 +672,27 @@ namespace KupeServer.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.UserTravelInterest", b =>
+                {
+                    b.HasOne("KupeServer.Api.Features.Users.Entities.TravelInterest", "TravelInterest")
+                        .WithMany()
+                        .HasForeignKey("TravelInterestCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_travel_interest_travel_interest_travel_interest_code");
+
+                    b.HasOne("KupeServer.Api.Features.Users.Entities.User", "User")
+                        .WithMany("TravelInterests")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_travel_interest_users_user_id");
+
+                    b.Navigation("TravelInterest");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("KupeServer.Api.Features.Countries.Entities.Country", b =>
                 {
                     b.Navigation("Languages");
@@ -568,6 +715,8 @@ namespace KupeServer.Api.Migrations
                     b.Navigation("ExternalIdentities");
 
                     b.Navigation("Languages");
+
+                    b.Navigation("TravelInterests");
                 });
 #pragma warning restore 612, 618
         }

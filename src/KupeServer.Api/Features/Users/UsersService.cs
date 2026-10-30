@@ -14,4 +14,14 @@ public class UsersService(AppDbContext context)
             .ToListAsync(ct);
         return travelStyleCodes;
     }
+
+    public async Task<List<string>> findAllTravelInterestCodes(CancellationToken ct)
+    {
+        var travelInterestCodes = await context.TravelInterests
+            .AsNoTracking()
+            .OrderBy(i => i.Code)
+            .Select(i => i.Code)
+            .ToListAsync(ct);
+        return travelInterestCodes;
+    }
 }

@@ -19,4 +19,7 @@ public class CompleteRegistrationDto
 
     [MaxLength(20, ErrorMessage = "You can select up to 20 languages.")]
     public List<Guid>? LanguageIds { get; set; }
+
+    [MaxLength(8, ErrorMessage = "You can select up to 8 travel interests.")]
+    public List<string>? TravelInterestCodes { get; set; }
 }

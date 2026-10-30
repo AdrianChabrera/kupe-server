@@ -59,3 +59,57 @@ public class TravelStyleConfiguration : IEntityTypeConfiguration<TravelStyle>
         );
     }
 }
+
+public class UserTravelInterestConfiguration : IEntityTypeConfiguration<UserTravelInterest>
+{
+    public void Configure(EntityTypeBuilder<UserTravelInterest> e)
+    {
+        e.ToTable("user_travel_interest");
+        e.HasKey(x => new { x.UserId, x.TravelInterestCode });
+        e.HasIndex(x => x.TravelInterestCode);
+
+        e.HasOne(x => x.User)
+            .WithMany(u => u.TravelInterests)
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        e.HasOne(x => x.TravelInterest)
+            .WithMany()
+            .HasForeignKey(x => x.TravelInterestCode)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class TravelInterestConfiguration : IEntityTypeConfiguration<TravelInterest>
+{
+    public void Configure(EntityTypeBuilder<TravelInterest> e)
+    {
+        e.ToTable("travel_interest");
+        e.HasKey(x => x.Code);
+        e.Property(x => x.Code).HasMaxLength(50);
+
+        e.HasData(
+            new TravelInterest { Code = "food" },
+            new TravelInterest { Code = "museums" },
+            new TravelInterest { Code = "hiking" },
+            new TravelInterest { Code = "traditions" },
+            new TravelInterest { Code = "cities" },
+            new TravelInterest { Code = "photography" },
+            new TravelInterest { Code = "architecture" },
+            new TravelInterest { Code = "shops" },
+            new TravelInterest { Code = "towns" },
+            new TravelInterest { Code = "sports" },
+            new TravelInterest { Code = "theme_parks" },
+            new TravelInterest { Code = "road_trips" },
+            new TravelInterest { Code = "parties" },
+            new TravelInterest { Code = "beaches" },
+            new TravelInterest { Code = "temples" },
+            new TravelInterest { Code = "art" },
+            new TravelInterest { Code = "castles" },
+            new TravelInterest { Code = "ruins" },
+            new TravelInterest { Code = "caves" },
+            new TravelInterest { Code = "luxury" },
+            new TravelInterest { Code = "festivals" }
+        );
+    }
+}

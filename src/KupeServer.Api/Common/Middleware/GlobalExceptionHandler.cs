@@ -64,6 +64,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             CountryNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             LanguageNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             TravelStyleNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+            TravelInterestNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             UsernameAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
             EmailAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
             ExternalEmailConflictException => (StatusCodes.Status409Conflict, exception.Message),

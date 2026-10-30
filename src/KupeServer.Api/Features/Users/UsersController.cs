@@ -12,4 +12,12 @@ public class UsersController(UsersService usersService) : ControllerBase
         var travelStyleCodes = await usersService.findAllTravelStyleCodes(ct);
         return Ok(travelStyleCodes);
     }
+
+    [HttpGet("travel-interests")]
+    public async Task<ActionResult<List<string>>> GetAllTravelInterests(CancellationToken ct)
+    {
+        var travelInterestCodes = await usersService.findAllTravelInterestCodes(ct);
+        return Ok(travelInterestCodes);
+    }
+
 }

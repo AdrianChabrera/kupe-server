@@ -69,8 +69,9 @@ public class AuthService(
         var pending = ReadRegistrationToken(request.RegistrationToken);
         var languageIds = request.LanguageIds?.Distinct().ToList() ?? [];
         var travelStyleCode = string.IsNullOrWhiteSpace(request.TravelStyleCode) ? null : request.TravelStyleCode.Trim();
+        var travelInterestCodes = NormalizeCodes(request.TravelInterestCodes);
 
-        await EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, ct);
+        await EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, travelInterestCodes, ct);
 
         if (await context.Users.AnyAsync(u => u.Email == pending.Email, ct))
         {
@@ -102,6 +103,11 @@ public class AuthService(
         foreach (var languageId in languageIds)
         {
             user.Languages.Add(new UserLanguage { LanguageId = languageId });
+        }
+
+        foreach (var travelInterestCode in travelInterestCodes)
+        {
+            user.TravelInterests.Add(new UserTravelInterest { TravelInterestCode = travelInterestCode });
         }
 
         if (pending.ExternalIdentity is { } identity)
@@ -147,34 +153,61 @@ public class AuthService(
         }
     }
 
-    private async Task EnsureProfileDataIsValid(Guid? countryId, List<Guid> languageIds, string? travelStyleCode, CancellationToken ct)
+    private async Task EnsureProfileDataIsValid(
+        Guid? countryId,
+        List<Guid> languageIds,
+        string? travelStyleCode,
+        List<string> travelInterestCodes,
+        CancellationToken ct)
     {
-        if (countryId is { } id && !(await context.Countries.AnyAsync(c => c.Id == id, ct)))
+        if (countryId is { } id && !await context.Countries.AnyAsync(c => c.Id == id, ct))
         {
             throw new CountryNotFoundException(id);
         }
 
         if (travelStyleCode is not null
             && !await context.TravelStyles.AnyAsync(s => s.Code == travelStyleCode, ct))
-            throw new TravelStyleNotFoundException(travelStyleCode);
-
-        if (languageIds.Count == 0)
         {
-            return;
+            throw new TravelStyleNotFoundException(travelStyleCode);
         }
 
-        var existing = await context.Languages
-            .Where(l => languageIds.Contains(l.Id))
-            .Select(l => l.Id)
-            .ToListAsync(ct);
-
-        var missing = languageIds.Except(existing).ToList();
-
-        if (missing.Count > 0)
+        if (languageIds.Count > 0)
         {
-            throw new LanguageNotFoundException(missing);
+            var existingLanguageIds = await context.Languages
+                .Where(l => languageIds.Contains(l.Id))
+                .Select(l => l.Id)
+                .ToListAsync(ct);
+
+            var missingLanguageIds = languageIds.Except(existingLanguageIds).ToList();
+
+            if (missingLanguageIds.Count > 0)
+            {
+                throw new LanguageNotFoundException(missingLanguageIds);
+            }
+        }
+
+        if (travelInterestCodes.Count > 0)
+        {
+            var existingTravelInterestCodes = await context.TravelInterests
+                .Where(ti => travelInterestCodes.Contains(ti.Code))
+                .Select(ti => ti.Code)
+                .ToListAsync(ct);
+
+            var missingTravelInterestCodes = travelInterestCodes.Except(existingTravelInterestCodes).ToList();
+
+            if (missingTravelInterestCodes.Count > 0)
+            {
+                throw new TravelInterestNotFoundException(missingTravelInterestCodes);
+            }
         }
     }
+
+    private static List<string> NormalizeCodes(IEnumerable<string>? codes) =>
+        codes?
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct()
+            .ToList() ?? [];
 
     private static Exception EmailConflict(PendingRegistrationDto pending) =>
         pending.IsExternal
