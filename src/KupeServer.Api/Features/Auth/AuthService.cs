@@ -100,9 +100,9 @@ public class AuthService(
             TravelStyleCode = travelStyleCode
         };
 
-        foreach (var languageId in languageIds)
+        for (var i = 0; i < languageIds.Count; i++)
         {
-            user.Languages.Add(new UserLanguage { LanguageId = languageId });
+            user.Languages.Add(new UserLanguage { LanguageId = languageIds[i], Position = i });
         }
 
         foreach (var travelInterestCode in travelInterestCodes)

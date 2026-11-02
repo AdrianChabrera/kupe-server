@@ -516,6 +516,10 @@ namespace KupeServer.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("language_id");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.HasKey("UserId", "LanguageId")
                         .HasName("pk_user_language");
 
