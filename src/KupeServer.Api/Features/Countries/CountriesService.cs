@@ -1,5 +1,7 @@
+using KupeServer.Api.Common.Tools;
 using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries.Dtos;
+using KupeServer.Api.Features.Countries.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Countries;
@@ -36,6 +38,91 @@ public class CountriesService(AppDbContext context)
             .ToListAsync(ct);
         return languages;
     }
+
+    internal async Task<Place> FindPlaceEntity(Guid id, CancellationToken ct)
+    {
+        var place = await context.Places.AsNoTracking()
+            .Include(p => p.Country)
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+
+        if (place is null)
+        {
+            throw new KeyNotFoundException($"Place with id {id} not found");
+        }
+
+        return place;
+    }
+
+    internal async Task<PlaceDetailResponseDto> GetPlace(Guid id, string? language, CancellationToken ct)
+    {
+        var place = await FindPlaceEntity(id, ct);
+
+        var name = place.Name;
+
+        if (!string.IsNullOrWhiteSpace(language)) 
+        {
+            var lang = NormalizeLanguage(language);
+
+            var localized = await context.PlaceNames.AsNoTracking()
+                .Where(pn => pn.PlaceId == id && pn.Language == lang)
+                .OrderByDescending(pn => pn.IsPreferred)
+                .ThenBy(pn => pn.Name)
+                .Select(pn => pn.Name)
+                .FirstOrDefaultAsync(ct);
+
+            name = localized ?? place.Name;
+        }
+
+        return new PlaceDetailResponseDto(place, name);
+    }
+    private const string LikeEscape = "\\";
+
+    internal async Task<List<PlaceSummaryResponseDto>> ListPlaces(
+        PlaceSearchRequestDto request, CancellationToken ct)
+    {
+        var term = SearchHelper.EscapeLike(request.Query.Trim());
+
+        var contains = $"%{term}%";
+        var prefix = $"{term}%";
+
+        var lang = NormalizeLanguage(request.Language) ?? string.Empty;
+
+        var matchingIds = context.Places
+            .Where(p => EF.Functions.ILike(p.Name, contains, LikeEscape)
+                    || EF.Functions.ILike(p.AsciiName, contains, LikeEscape))
+            .Select(p => p.Id)
+            .Union(context.PlaceNames
+                .Where(n => EF.Functions.ILike(n.Name, contains, LikeEscape))
+                .Select(n => n.PlaceId));
+
+        return await context.Places
+            .AsNoTracking()
+            .Where(p => matchingIds.Contains(p.Id))
+            .OrderBy(p => EF.Functions.ILike(p.Name, prefix, LikeEscape)
+                    || EF.Functions.ILike(p.AsciiName, prefix, LikeEscape) ? 0 : 1)
+            .ThenByDescending(p => p.Population)
+            .ThenBy(p => p.Id)
+            .Take(request.Limit)
+            .Select(p => new PlaceSummaryResponseDto
+            {
+                Id = p.Id,
+                TranslatedName = p.Names
+                    .Where(n => n.Language == lang)
+                    .OrderByDescending(n => n.IsPreferred)
+                    .ThenBy(n => n.Name)
+                    .Select(n => n.Name)
+                    .FirstOrDefault() ?? p.Name,
+                CountryIso2 = p.Country.Iso2,
+                Lat = p.Lat,
+                Lon = p.Lon
+            })
+            .ToListAsync(ct);
+    }
+
+    private static string? NormalizeLanguage(string? language) =>
+        string.IsNullOrWhiteSpace(language)
+            ? null
+            : language.Split('-', '_')[0].Trim().ToLowerInvariant();
 
 
 }

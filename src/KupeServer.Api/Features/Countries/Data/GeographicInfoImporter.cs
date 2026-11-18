@@ -16,7 +16,7 @@ public static class GeoNamesImporter
         string[]? languages = null,
         CancellationToken ct = default)
     {
-        languages ??= ["en"];
+        languages ??= ["en", "es"];
 
         Directory.CreateDirectory(DataDir);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };

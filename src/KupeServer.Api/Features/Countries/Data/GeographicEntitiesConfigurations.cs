@@ -6,45 +6,45 @@ namespace KupeServer.Api.Features.Countries.Data;
 
 public class CountryConfiguration : IEntityTypeConfiguration<Country>
 {
-    public void Configure(EntityTypeBuilder<Country> e)
+    public void Configure(EntityTypeBuilder<Country> builder)
     {
-        e.ToTable("country");
-        e.HasKey(x => x.Id);
-        e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
-        e.Property(x => x.Iso2).HasMaxLength(2).IsFixedLength().IsRequired();
-        e.HasIndex(x => x.Iso2).IsUnique();
-        e.Property(x => x.Iso3).HasMaxLength(3).IsFixedLength().IsRequired();
-        e.Property(x => x.Name).IsRequired();
-        e.Property(x => x.Continent).HasMaxLength(2).IsFixedLength();
-        e.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
-        e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
-        e.HasIndex(x => x.GeonameId).IsUnique();
+        builder.ToTable("country");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+        builder.Property(x => x.Iso2).HasMaxLength(2).IsFixedLength().IsRequired();
+        builder.HasIndex(x => x.Iso2).IsUnique();
+        builder.Property(x => x.Iso3).HasMaxLength(3).IsFixedLength().IsRequired();
+        builder.Property(x => x.Name).IsRequired();
+        builder.Property(x => x.Continent).HasMaxLength(2).IsFixedLength();
+        builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
+        builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        builder.HasIndex(x => x.GeonameId).IsUnique();
     }
 }
 
 public class PlaceConfiguration : IEntityTypeConfiguration<Place>
 {
-    public void Configure(EntityTypeBuilder<Place> e)
+    public void Configure(EntityTypeBuilder<Place> builder)
     {
-        e.ToTable("place");
-        e.HasKey(x => x.Id);
-        e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
-        e.HasIndex(x => x.GeonameId).IsUnique();
-        e.Property(x => x.Name).IsRequired();
-        e.Property(x => x.AsciiName).IsRequired();
-        e.Property(x => x.Admin1Code).HasColumnName("admin1_code").HasMaxLength(20);
-        e.Property(x => x.FeatureCode).HasMaxLength(10).IsRequired();
-        e.Property(x => x.Population).HasDefaultValue(0L);
-        e.Property(x => x.WikidataId).HasMaxLength(20);
-        e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        builder.ToTable("place");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+        builder.HasIndex(x => x.GeonameId).IsUnique();
+        builder.Property(x => x.Name).IsRequired();
+        builder.Property(x => x.AsciiName).IsRequired();
+        builder.Property(x => x.Admin1Code).HasColumnName("admin1_code").HasMaxLength(20);
+        builder.Property(x => x.FeatureCode).HasMaxLength(10).IsRequired();
+        builder.Property(x => x.Population).HasDefaultValue(0L);
+        builder.Property(x => x.WikidataId).HasMaxLength(20);
+        builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
-        e.HasIndex(x => new { x.CountryId, x.Population }).IsDescending(false, true);
-        e.HasIndex(x => x.Admin1Code);
-        e.HasIndex(x => new { x.Lat, x.Lon });
-        e.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
-        e.HasIndex(x => x.AsciiName).HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(x => new { x.CountryId, x.Population }).IsDescending(false, true);
+        builder.HasIndex(x => x.Admin1Code);
+        builder.HasIndex(x => new { x.Lat, x.Lon });
+        builder.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasIndex(x => x.AsciiName).HasMethod("gin").HasOperators("gin_trgm_ops");
 
-        e.HasOne(x => x.Country)
+        builder.HasOne(x => x.Country)
             .WithMany(c => c.Places)
             .HasForeignKey(x => x.CountryId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -53,15 +53,15 @@ public class PlaceConfiguration : IEntityTypeConfiguration<Place>
 
 public class PlaceNameConfiguration : IEntityTypeConfiguration<PlaceName>
 {
-    public void Configure(EntityTypeBuilder<PlaceName> e)
+    public void Configure(EntityTypeBuilder<PlaceName> builder)
     {
-        e.ToTable("place_name");
-        e.HasKey(x => new { x.PlaceId, x.Language, x.Name });
-        e.Property(x => x.Language).HasMaxLength(8);
-        e.HasIndex(x => x.Language);
-        e.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.ToTable("place_name");
+        builder.HasKey(x => new { x.PlaceId, x.Language, x.Name });
+        builder.Property(x => x.Language).HasMaxLength(3);
+        builder.HasIndex(x => x.Language);
+        builder.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
 
-        e.HasOne(x => x.Place)
+        builder.HasOne(x => x.Place)
             .WithMany(p => p.Names)
             .HasForeignKey(x => x.PlaceId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -70,30 +70,30 @@ public class PlaceNameConfiguration : IEntityTypeConfiguration<PlaceName>
 
 public class LanguageConfiguration : IEntityTypeConfiguration<Language>
 {
-    public void Configure(EntityTypeBuilder<Language> e)
+    public void Configure(EntityTypeBuilder<Language> builder)
     {
-        e.ToTable("language");
-        e.HasKey(x => x.Id);
-        e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
-        e.Property(x => x.Code).HasMaxLength(8).IsRequired();
-        e.HasIndex(x => x.Code).IsUnique();
+        builder.ToTable("language");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+        builder.Property(x => x.Code).HasMaxLength(3).IsRequired();
+        builder.HasIndex(x => x.Code).IsUnique();
     }
 }
 
 public class CountryLanguageConfiguration : IEntityTypeConfiguration<CountryLanguage>
 {
-    public void Configure(EntityTypeBuilder<CountryLanguage> e)
+    public void Configure(EntityTypeBuilder<CountryLanguage> builder)
     {
-        e.ToTable("country_language");
-        e.HasKey(x => new { x.CountryId, x.LanguageId });
-        e.HasIndex(x => x.LanguageId);
+        builder.ToTable("country_language");
+        builder.HasKey(x => new { x.CountryId, x.LanguageId });
+        builder.HasIndex(x => x.LanguageId);
 
-        e.HasOne(x => x.Country)
+        builder.HasOne(x => x.Country)
             .WithMany(c => c.Languages)
             .HasForeignKey(x => x.CountryId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        e.HasOne(x => x.Language)
+        builder.HasOne(x => x.Language)
             .WithMany(l => l.Countries)
             .HasForeignKey(x => x.LanguageId)
             .OnDelete(DeleteBehavior.Cascade);

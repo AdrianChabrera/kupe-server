@@ -14,12 +14,15 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Microsoft.AspNetCore.DataProtection;
 using KupeServer.Api.Common.Persistence.Interceptors;
+using KupeServer.Api.Features.Trips;
+using KupeServer.Api.Common.Security;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 if (args.Contains("--import-geonames"))
 {
-    var langs = builder.Configuration["langs"]?.Split(',') ?? ["en"];
+    var langs = builder.Configuration["langs"]?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     await GeoNamesImporter.RunAsync(
         builder.Configuration.GetConnectionString("DefaultConnection")!,
@@ -29,10 +32,12 @@ if (args.Contains("--import-geonames"))
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));;
 builder.Services.AddOpenApi();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExternalAuthProviders(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AuditableEntityInterceptor>();
@@ -61,9 +66,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UsersService>();
 builder.Services.AddScoped<CountriesService>();
+builder.Services.AddScoped<TripsService>();
 
 builder.Services.AddDataProtection().SetApplicationName("KupeServer");
 

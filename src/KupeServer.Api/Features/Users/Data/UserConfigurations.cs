@@ -6,17 +6,18 @@ namespace KupeServer.Api.Features.Users.Data;
 
 public class UserConfiguration : IEntityTypeConfiguration<User>
 {
-    public void Configure(EntityTypeBuilder<User> e)
+    public void Configure(EntityTypeBuilder<User> builder)
     {
-        e.HasIndex(x => x.Email).IsUnique();
-        e.HasIndex(x => x.Username).IsUnique();
+        builder.HasIndex(x => x.Email).IsUnique();
+        builder.HasIndex(x => x.Username).IsUnique();
+        builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
 
-        e.HasOne(x => x.Country)
+        builder.HasOne(x => x.Country)
             .WithMany()
             .HasForeignKey(x => x.CountryId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        e.HasOne(x => x.TravelStyle)
+        builder.HasOne(x => x.TravelStyle)
             .WithMany()
             .HasForeignKey(x => x.TravelStyleCode)
             .OnDelete(DeleteBehavior.SetNull);
@@ -25,18 +26,18 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
 public class UserLanguageConfiguration : IEntityTypeConfiguration<UserLanguage>
 {
-    public void Configure(EntityTypeBuilder<UserLanguage> e)
+    public void Configure(EntityTypeBuilder<UserLanguage> builder)
     {
-        e.ToTable("user_language");
-        e.HasKey(x => new { x.UserId, x.LanguageId });
-        e.HasIndex(x => x.LanguageId);
+        builder.ToTable("user_language");
+        builder.HasKey(x => new { x.UserId, x.LanguageId });
+        builder.HasIndex(x => x.LanguageId);
 
-        e.HasOne(x => x.User)
+        builder.HasOne(x => x.User)
             .WithMany(u => u.Languages)
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        e.HasOne(x => x.Language)
+        builder.HasOne(x => x.Language)
             .WithMany()
             .HasForeignKey(x => x.LanguageId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -45,13 +46,13 @@ public class UserLanguageConfiguration : IEntityTypeConfiguration<UserLanguage>
 
 public class TravelStyleConfiguration : IEntityTypeConfiguration<TravelStyle>
 {
-    public void Configure(EntityTypeBuilder<TravelStyle> e)
+    public void Configure(EntityTypeBuilder<TravelStyle> builder)
     {
-        e.ToTable("travel_style");
-        e.HasKey(x => x.Code);
-        e.Property(x => x.Code).HasMaxLength(50);
+        builder.ToTable("travel_style");
+        builder.HasKey(x => x.Code);
+        builder.Property(x => x.Code).HasMaxLength(50);
 
-        e.HasData(
+        builder.HasData(
             new TravelStyle { Code = "adventurer" },
             new TravelStyle { Code = "planner" },
             new TravelStyle { Code = "relaxer" },
@@ -62,18 +63,18 @@ public class TravelStyleConfiguration : IEntityTypeConfiguration<TravelStyle>
 
 public class UserTravelInterestConfiguration : IEntityTypeConfiguration<UserTravelInterest>
 {
-    public void Configure(EntityTypeBuilder<UserTravelInterest> e)
+    public void Configure(EntityTypeBuilder<UserTravelInterest> builder)
     {
-        e.ToTable("user_travel_interest");
-        e.HasKey(x => new { x.UserId, x.TravelInterestCode });
-        e.HasIndex(x => x.TravelInterestCode);
+        builder.ToTable("user_travel_interest");
+        builder.HasKey(x => new { x.UserId, x.TravelInterestCode });
+        builder.HasIndex(x => x.TravelInterestCode);
 
-        e.HasOne(x => x.User)
+        builder.HasOne(x => x.User)
             .WithMany(u => u.TravelInterests)
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        e.HasOne(x => x.TravelInterest)
+        builder.HasOne(x => x.TravelInterest)
             .WithMany()
             .HasForeignKey(x => x.TravelInterestCode)
             .OnDelete(DeleteBehavior.Cascade);
@@ -82,13 +83,13 @@ public class UserTravelInterestConfiguration : IEntityTypeConfiguration<UserTrav
 
 public class TravelInterestConfiguration : IEntityTypeConfiguration<TravelInterest>
 {
-    public void Configure(EntityTypeBuilder<TravelInterest> e)
+    public void Configure(EntityTypeBuilder<TravelInterest> builder)
     {
-        e.ToTable("travel_interest");
-        e.HasKey(x => x.Code);
-        e.Property(x => x.Code).HasMaxLength(50);
+        builder.ToTable("travel_interest");
+        builder.HasKey(x => x.Code);
+        builder.Property(x => x.Code).HasMaxLength(50);
 
-        e.HasData(
+        builder.HasData(
             new TravelInterest { Code = "food" },
             new TravelInterest { Code = "museums" },
             new TravelInterest { Code = "hiking" },

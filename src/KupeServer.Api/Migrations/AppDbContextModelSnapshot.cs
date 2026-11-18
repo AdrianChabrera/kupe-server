@@ -311,8 +311,8 @@ namespace KupeServer.Api.Migrations
                         .HasColumnName("place_id");
 
                     b.Property<string>("Language")
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
                         .HasColumnName("language");
 
                     b.Property<string>("Name")
@@ -336,6 +336,136 @@ namespace KupeServer.Api.Migrations
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("place_name", (string)null);
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.Companion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer")
+                        .HasColumnName("role");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_companion");
+
+                    b.HasIndex("TripId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_companion_trip_id")
+                        .HasFilter("role = 2");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_companion_user_id");
+
+                    b.HasIndex("TripId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_companion_trip_id_user_id");
+
+                    b.ToTable("companion", (string)null);
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.Trip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Visibility")
+                        .HasColumnType("integer")
+                        .HasColumnName("visibility");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trip");
+
+                    b.ToTable("trip", (string)null);
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.TripDestination", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trip_destination");
+
+                    b.HasIndex("PlaceId")
+                        .HasDatabaseName("ix_trip_destination_place_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_trip_destination_trip_id");
+
+                    b.ToTable("trip_destination", null, t =>
+                        {
+                            t.HasCheckConstraint("check_trip_destination_dates", "end_date >= start_date");
+                        });
                 });
 
             modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.TravelInterest", b =>
@@ -449,8 +579,10 @@ namespace KupeServer.Api.Migrations
                         .HasColumnName("country_id");
 
                     b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -636,6 +768,48 @@ namespace KupeServer.Api.Migrations
                     b.Navigation("Place");
                 });
 
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.Companion", b =>
+                {
+                    b.HasOne("KupeServer.Api.Features.Trips.Entities.Trip", "Trip")
+                        .WithMany("Companions")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_companion_trips_trip_id");
+
+                    b.HasOne("KupeServer.Api.Features.Users.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_companion_users_user_id");
+
+                    b.Navigation("Trip");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.TripDestination", b =>
+                {
+                    b.HasOne("KupeServer.Api.Features.Countries.Entities.Place", "Place")
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trip_destination_place_place_id");
+
+                    b.HasOne("KupeServer.Api.Features.Trips.Entities.Trip", "Trip")
+                        .WithMany("Destinations")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trip_destination_trip_trip_id");
+
+                    b.Navigation("Place");
+
+                    b.Navigation("Trip");
+                });
+
             modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.User", b =>
                 {
                     b.HasOne("KupeServer.Api.Features.Countries.Entities.Country", "Country")
@@ -712,6 +886,13 @@ namespace KupeServer.Api.Migrations
             modelBuilder.Entity("KupeServer.Api.Features.Countries.Entities.Place", b =>
                 {
                     b.Navigation("Names");
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Trips.Entities.Trip", b =>
+                {
+                    b.Navigation("Companions");
+
+                    b.Navigation("Destinations");
                 });
 
             modelBuilder.Entity("KupeServer.Api.Features.Users.Entities.User", b =>

@@ -30,4 +30,18 @@ public class CountriesController(CountriesService countriesService) : Controller
 
         return Ok(languages);
     }
+
+        [HttpGet("places")]
+    public async Task<ActionResult<List<PlaceSummaryResponseDto>>> ListPlaces([FromQuery] PlaceSearchRequestDto request, CancellationToken ct)
+    {
+        var places = await countriesService.ListPlaces(request,ct);
+        return Ok(places);
+    }
+
+    [HttpGet("places/{id:guid}")]
+    public async Task<ActionResult<PlaceDetailResponseDto>> GetPlace(Guid id, CancellationToken ct, [FromQuery] string? language = null)
+    {
+        var place = await countriesService.GetPlace(id, language, ct);
+        return Ok(place);
+    }
 }
