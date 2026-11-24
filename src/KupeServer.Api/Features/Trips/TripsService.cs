@@ -9,7 +9,7 @@ namespace KupeServer.Api.Features.Trips;
 
 public class TripsService(AppDbContext context, CountriesService countriesService)
 {
-    internal async Task<TripResponseDto> CreateTrip(TripRequestDto request, Guid userId, CancellationToken ct)
+    internal async Task<TripCreationResponseDto> CreateTrip(TripCreationRequestDto request, Guid userId, CancellationToken ct)
     {
         var owner = new Companion
         {
@@ -29,7 +29,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         context.Trips.Add(trip);
         await context.SaveChangesAsync(ct);
 
-        return new TripResponseDto(trip);
+        return new TripCreationResponseDto(trip);
     }
 
     private async Task<Trip> FindTripEntity(Guid id, Guid userId, CancellationToken ct)
@@ -54,28 +54,73 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return trip;
     }
 
-    internal async Task<TripResponseDto?> GetTrip(Guid id, Guid userId, CancellationToken ct)
+    internal async Task<TripDetailResponseDto> GetTrip(Guid id, Guid userId, CancellationToken ct)
     {
         var trip = await FindTripEntity(id, userId, ct);
         
-        return new TripResponseDto(trip);
+        return new TripDetailResponseDto(trip);
     }
 
-    internal async Task<TripDestinationResponseDto> AddDestination(Guid tripId, Guid placeId, Guid userId, CancellationToken ct)
+    internal async Task<TripDestinationAdditionResponseDto> AddDestination(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
     {
-        var trip = await FindTripEntity(tripId, userId, ct);
+        var trip = await FindTripEntity(request.TripId, userId, ct);
 
-        var place = await countriesService.FindPlaceEntity(placeId, ct);
+        var place = await countriesService.FindPlaceEntity(request.PlaceId, ct);
 
         var tripDestination = new TripDestination
         {
-            TripId = tripId,
-            PlaceId = placeId
+            TripId = request.TripId,
+            PlaceId = request.PlaceId,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
         };
-
+        
+        context.TripDestinations.Add(tripDestination);
         trip.Destinations.Add(tripDestination);
         await context.SaveChangesAsync(ct);
 
-        return new TripDestinationResponseDto(tripDestination);
+        return new TripDestinationAdditionResponseDto(tripDestination);
+    }
+
+    internal async Task<IEnumerable<TripSummaryResponseDto>> ListTrips(Guid userId, CancellationToken ct)
+    {
+        var trips = await FindTripEntities(userId, ct);
+        return trips.Select(t => new TripSummaryResponseDto(t));
+    }
+
+    private async Task<IEnumerable<Trip>> FindTripEntities(Guid userId, CancellationToken ct)
+    {
+        var trips = await context.Trips.AsNoTracking()
+            .Include(t => t.Destinations)
+            .ThenInclude(td => td.Place)
+            .ThenInclude(p => p.Country)
+            .Include(t => t.Companions)
+            .Where(t => t.Companions.Any(c => c.UserId == userId))
+            .ToListAsync(ct);
+        return trips;
+    }
+
+    internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid? tripId, Guid userId, CancellationToken ct)
+    {
+        var tripDestinations = await FindTripDestinationEntities(tripId, userId, ct);
+        return tripDestinations.Select(td => new TripDestinationResponseDto(td));
+    }
+
+    private async Task<IEnumerable<TripDestination>> FindTripDestinationEntities(Guid? tripId, Guid userId, CancellationToken ct)
+    {
+        var tripDestinationsQuery = context.TripDestinations.AsNoTracking()
+            .Include(td => td.Place)
+            .ThenInclude(p => p.Country)
+            .Include(td => td.Trip)
+            .ThenInclude(t => t.Companions)
+            .Where(td => td.Trip.Companions.Any(c => c.UserId == userId));
+
+        if (tripId.HasValue)
+        {
+            tripDestinationsQuery = tripDestinationsQuery.Where(td => td.TripId == tripId.Value);
+        }
+
+        var tripDestinations = await tripDestinationsQuery.ToListAsync(ct);
+        return tripDestinations;
     }
 }

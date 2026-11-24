@@ -10,6 +10,9 @@ public class TripDestinationResponseDto
     public DateTime CreatedAt { get; set; }
     public Guid TripId { get; set; }
     public Guid PlaceId { get; set; }
+    public string PlaceName { get; set; } = string.Empty;
+    public string PlaceCountryName { get; set; } = string.Empty;
+    public string PlaceCountryCode { get; set; } = string.Empty;
 
     public TripDestinationResponseDto(TripDestination destination)
     {
@@ -19,5 +22,8 @@ public class TripDestinationResponseDto
         CreatedAt = destination.CreatedAt;
         TripId = destination.TripId;
         PlaceId = destination.PlaceId;
+        PlaceName = destination.Place.Name;
+        PlaceCountryName = destination.Place.Country.Name;
+        PlaceCountryCode = destination.Place.Country.Iso2;
     }
 }

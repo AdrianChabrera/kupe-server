@@ -4,7 +4,7 @@ using KupeServer.Api.Features.Trips.Enums;
 
 namespace KupeServer.Api.Features.Trips.Dtos;
 
-public class TripResponseDto
+public class TripCreationResponseDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -13,7 +13,7 @@ public class TripResponseDto
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    public TripResponseDto(Trip trip)
+    public TripCreationResponseDto(Trip trip)
     {
         Id = trip.Id;
         Name = trip.Name;

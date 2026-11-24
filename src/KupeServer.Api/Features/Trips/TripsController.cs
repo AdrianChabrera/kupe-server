@@ -12,26 +12,50 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
 {
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<TripResponseDto>> GetTrip(Guid id, CancellationToken ct)
+    public async Task<ActionResult<TripDetailResponseDto>> GetTrip(Guid id, CancellationToken ct)
     {
         var userId = currentUser.Id;
         var trip = await tripsService.GetTrip(id, userId, ct);
-        return Ok(trip);
+        return StatusCode(StatusCodes.Status200OK, trip);
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<TripSummaryResponseDto>>> ListTrips(CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var trips = await tripsService.ListTrips(userId, ct);
+        return StatusCode(StatusCodes.Status200OK, trips);
+    }
+
+    [HttpGet("destinations")]
+    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListAllTripDestinations(CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var destinations = await tripsService.ListTripDestinations(null, userId, ct);
+        return StatusCode(StatusCodes.Status200OK, destinations);
+    }
+
+    [HttpGet("{tripId:guid}/destinations")]
+    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListTripDestinations(Guid tripId, CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var destinations = await tripsService.ListTripDestinations(tripId, userId, ct);
+        return StatusCode(StatusCodes.Status200OK, destinations);
     }
 
     [HttpPost]
-    public async Task<ActionResult<TripResponseDto>> CreateTrip(TripRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<TripCreationResponseDto>> CreateTrip(TripCreationRequestDto request, CancellationToken ct)
     {
         var userId = currentUser.Id;
         var tripResponse = await tripsService.CreateTrip(request, userId, ct);
-        return CreatedAtAction(nameof(GetTrip), new { id = tripResponse.Id }, tripResponse);
+        return StatusCode(StatusCodes.Status201Created,  tripResponse);
     }
 
-    [HttpPost("{tripId:guid}/destinations/{destinationId:guid}")]
-    public async Task<ActionResult<TripDestinationResponseDto>> AddDestination(Guid tripId, Guid destinationId, CancellationToken ct)
+    [HttpPost("destinations/add-destination")]
+    public async Task<ActionResult<TripDestinationAdditionResponseDto>> AddDestination(TripDestinationAdditionRequestDto request, CancellationToken ct)
     {
         var userId = currentUser.Id;
-        var destinationResponse = await tripsService.AddDestination(tripId, destinationId, userId, ct);
-        return CreatedAtAction(nameof(GetTrip), new { id = tripId }, destinationResponse);
+        var destinationResponse = await tripsService.AddDestination(request, userId, ct);
+        return StatusCode(StatusCodes.Status201Created, destinationResponse);
     }
 }
