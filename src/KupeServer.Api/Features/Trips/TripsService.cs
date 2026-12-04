@@ -91,6 +91,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
     private async Task<IEnumerable<Trip>> FindTripEntities(Guid userId, CancellationToken ct)
     {
         var trips = await context.Trips.AsNoTracking()
+            .OrderByDescending(t => t.Destinations.Min(td => td.StartDate))
             .Include(t => t.Destinations)
             .ThenInclude(td => td.Place)
             .ThenInclude(p => p.Country)

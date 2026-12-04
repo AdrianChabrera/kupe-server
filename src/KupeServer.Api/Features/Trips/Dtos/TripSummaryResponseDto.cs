@@ -22,12 +22,13 @@ public class TripSummaryResponseDto
         Id = trip.Id;
         Name = trip.Name;
         Visibility = trip.Visibility;
-        if (trip.Destinations != null && trip.Destinations.Any())
+        if (trip.Destinations != null && trip.Destinations.Count != 0)
         {
             StartDate = trip.Destinations.Min(d => d.StartDate.ToDateTime(TimeOnly.MinValue));
             EndDate = trip.Destinations.Max(d => d.EndDate.ToDateTime(TimeOnly.MaxValue));
             DestinationsCount = trip.Destinations.Count;
             CountryCodes = trip.Destinations
+                .OrderBy(d => d.StartDate)
                 .Select(d => d.Place.Country.Iso2)
                 .Distinct()
                 .ToList();
