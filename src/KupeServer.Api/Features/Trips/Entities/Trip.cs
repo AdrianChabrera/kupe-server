@@ -13,4 +13,7 @@ namespace KupeServer.Api.Features.Trips.Entities;
         
         public ICollection<Companion> Companions { get; set; } = new List<Companion>();
         public ICollection<TripDestination> Destinations { get; set; } = new List<TripDestination>();
+
+        public DateOnly? StartDate => Destinations.Count > 0 ? Destinations.Min(d => d.StartDate) : null;
+        public DateOnly? EndDate => Destinations.Count > 0 ? Destinations.Max(d => d.EndDate) : null;
     }

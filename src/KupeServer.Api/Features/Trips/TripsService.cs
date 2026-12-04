@@ -3,6 +3,7 @@ using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Trips.Dtos;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Trips.Enums;
+using KupeServer.Api.Features.Trips.Exceptions; 
 using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Trips;
@@ -64,6 +65,10 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
     internal async Task<TripDestinationAdditionResponseDto> AddDestination(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
     {
         var trip = await FindTripEntity(request.TripId, userId, ct);
+        if (trip.Destinations.Count > 0)
+        {
+            CheckIfDestinationDatesAreValid(request, trip.StartDate!.Value, trip.EndDate!.Value);
+        }
 
         var place = await countriesService.FindPlaceEntity(request.PlaceId, ct);
 
@@ -80,6 +85,22 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         await context.SaveChangesAsync(ct);
 
         return new TripDestinationAdditionResponseDto(tripDestination);
+    }
+
+    private static void CheckIfDestinationDatesAreValid(TripDestinationAdditionRequestDto request, DateOnly tripCurrentStartDate, DateOnly tripCurrentEndDate)
+    {
+        if (request.StartDate > request.EndDate)
+        {
+            throw new InvalidDestinationDatesException($"Destination start date {request.StartDate} cannot be after end date {request.EndDate}");
+        }
+        if (!(request.StartDate == tripCurrentEndDate.AddDays(1) || 
+                request.StartDate == tripCurrentEndDate ||
+                request.EndDate == tripCurrentStartDate.AddDays(-1) ||
+                request.EndDate == tripCurrentStartDate
+        ))
+        {
+            throw new InvalidDestinationDatesException($"New destinations dates must be next to the current trip dates: {tripCurrentStartDate} - {tripCurrentEndDate}");
+        }
     }
 
     internal async Task<IEnumerable<TripSummaryResponseDto>> ListTrips(Guid userId, CancellationToken ct)

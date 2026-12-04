@@ -5,6 +5,7 @@ using KupeServer.Api.Features.Auth;
 using KupeServer.Api.Features.Countries.Exceptions;
 using KupeServer.Api.Features.Users.Exceptions;
 using KupeServer.Api.Features.Auth.Exceptions;
+using KupeServer.Api.Features.Trips.Exceptions;
 
 namespace KupeServer.Api.Common.Middleware;
 
@@ -57,6 +58,7 @@ public class GlobalExceptionHandler : IExceptionHandler
         {
             UnsupportedExternalProviderException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidRegistrationTokenException => (StatusCodes.Status400BadRequest, exception.Message),
+            InvalidDestinationDatesException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidCredentialsException => (StatusCodes.Status401Unauthorized, exception.Message),
             InvalidRefreshTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
             InvalidExternalTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
