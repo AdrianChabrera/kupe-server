@@ -58,4 +58,12 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         var destinationResponse = await tripsService.AddDestination(request, userId, ct);
         return StatusCode(StatusCodes.Status201Created, destinationResponse);
     }
+
+    [HttpGet("occupied-dates")]
+    public async Task<ActionResult<IEnumerable<OccupiedDatesResponseDto>>> GetOccupiedDates(CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var occupiedDates = await tripsService.GetOccupiedDates(userId, ct);
+        return StatusCode(StatusCodes.Status200OK, occupiedDates);
+    }
 }

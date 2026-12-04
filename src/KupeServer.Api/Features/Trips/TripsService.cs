@@ -65,10 +65,12 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
     internal async Task<TripDestinationAdditionResponseDto> AddDestination(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
     {
         var trip = await FindTripEntity(request.TripId, userId, ct);
+
         if (trip.Destinations.Count > 0)
         {
             CheckIfDestinationDatesAreValid(request, trip.StartDate!.Value, trip.EndDate!.Value);
         }
+        await CheckIfDestinationDatesOverlapWithExistingTrips(request, userId, ct);
 
         var place = await countriesService.FindPlaceEntity(request.PlaceId, ct);
 
@@ -100,6 +102,25 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         ))
         {
             throw new InvalidDestinationDatesException($"New destinations dates must be next to the current trip dates: {tripCurrentStartDate} - {tripCurrentEndDate}");
+        }
+    }
+
+    private async Task CheckIfDestinationDatesOverlapWithExistingTrips(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
+    {
+        var overlappingTrips = await context.Trips.AsNoTracking()
+            .Include(t => t.Destinations)
+            .Where(t => t.Companions.Any(c => c.UserId == userId))
+            .Where(t => t.Id != request.TripId)
+            .Where(t => t.Destinations.Any(td =>
+                (request.StartDate >= td.StartDate && request.StartDate <= td.EndDate) ||
+                (request.EndDate >= td.StartDate && request.EndDate <= td.EndDate) ||
+                (request.StartDate <= td.StartDate && request.EndDate >= td.EndDate)
+            ))
+            .ToListAsync(ct);
+
+        if (overlappingTrips.Count != 0)
+        {
+            throw new OverlappingTripDatesException($"The destination dates {request.StartDate} - {request.EndDate} overlap with existing trips for this user");
         }
     }
 
@@ -144,5 +165,22 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         var tripDestinations = await tripDestinationsQuery.ToListAsync(ct);
         return tripDestinations;
+    }
+
+    internal async Task<IEnumerable<OccupiedDatesResponseDto>> GetOccupiedDates(Guid userId, CancellationToken ct)
+    {
+        var trips = await context.Trips.AsNoTracking()
+            .Include(t => t.Destinations)
+            .Where(t => t.Companions.Any(c => c.UserId == userId))
+            .ToListAsync(ct);
+
+        return trips
+            .Where(t => t.StartDate != null && t.EndDate != null)
+            .Select(t =>
+                {
+                    var startDate = t.StartDate!.Value;
+                    var endDate = t.EndDate!.Value;
+                    return new OccupiedDatesResponseDto(t.Id, startDate, endDate);
+                });
     }
 }

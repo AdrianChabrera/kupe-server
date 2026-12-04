@@ -71,6 +71,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             EmailAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
             ExternalEmailConflictException => (StatusCodes.Status409Conflict, exception.Message),
             ExternalIdentityAlreadyLinkedException => (StatusCodes.Status409Conflict, exception.Message),
+            OverlappingTripDatesException => (StatusCodes.Status409Conflict, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };
     }
