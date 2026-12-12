@@ -12,10 +12,10 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
 {
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<TripDetailResponseDto>> GetTrip(Guid id, CancellationToken ct)
+    public async Task<ActionResult<TripDetailResponseDto>> GetTrip(Guid id, CancellationToken ct, [FromQuery] string? language = null)
     {
         var userId = currentUser.Id;
-        var trip = await tripsService.GetTrip(id, userId, ct);
+        var trip = await tripsService.GetTrip(id, userId, ct, language);
         return StatusCode(StatusCodes.Status200OK, trip);
     }
 
@@ -28,18 +28,18 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
     }
 
     [HttpGet("destinations")]
-    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListAllTripDestinations(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListAllTripDestinations(CancellationToken ct, [FromQuery] string? language = null)
     {
         var userId = currentUser.Id;
-        var destinations = await tripsService.ListTripDestinations(null, userId, ct);
+        var destinations = await tripsService.ListTripDestinations(null, userId, ct, language);
         return StatusCode(StatusCodes.Status200OK, destinations);
     }
 
     [HttpGet("{tripId:guid}/destinations")]
-    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListTripDestinations(Guid tripId, CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListTripDestinations(Guid tripId, CancellationToken ct, [FromQuery] string? language = null)
     {
         var userId = currentUser.Id;
-        var destinations = await tripsService.ListTripDestinations(tripId, userId, ct);
+        var destinations = await tripsService.ListTripDestinations(tripId, userId, ct, language);
         return StatusCode(StatusCodes.Status200OK, destinations);
     }
 
@@ -66,4 +66,17 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         var occupiedDates = await tripsService.GetOccupiedDates(userId, ct);
         return StatusCode(StatusCodes.Status200OK, occupiedDates);
     }
+/*
+    [HttpGet("destinations/visited")]
+    public async Task<ActionResult<IEnumerable<VisitedDestinationResponseDto>>> GetVisitedDestinations(CancellationToken ct)
+    {
+
+    }
+
+    [HttpGet("destinations/{placeId:guid}/visits")]
+    public async Task<ActionResult<IEnumerable<DestinationVisit>>> GetDestinationVisits(Guid placeId, CancellationToken ct)
+    {
+
+    }
+*/
 }

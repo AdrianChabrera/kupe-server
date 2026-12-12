@@ -1,3 +1,4 @@
+using KupeServer.Api.Common.Helpers;
 using KupeServer.Api.Features.Trips.Entities;
 
 namespace KupeServer.Api.Features.Trips.Dtos;
@@ -13,8 +14,8 @@ public class TripDestinationResponseDto
     public string PlaceName { get; set; } = string.Empty;
     public string PlaceCountryName { get; set; } = string.Empty;
     public string PlaceCountryCode { get; set; } = string.Empty;
-    public  Double? PlaceLat { get; set; }
-    public  Double? PlaceLon { get; set; }
+    public double PlaceLat { get; set; }
+    public double PlaceLon { get; set; }
 
     public TripDestinationResponseDto(TripDestination destination)
     {
@@ -24,7 +25,7 @@ public class TripDestinationResponseDto
         CreatedAt = destination.CreatedAt;
         TripId = destination.TripId;
         PlaceId = destination.PlaceId;
-        PlaceName = destination.Place.Name;
+        PlaceName = destination.Place.TranslatedName();
         PlaceCountryName = destination.Place.Country.Name;
         PlaceCountryCode = destination.Place.Country.Iso2;
         PlaceLat = destination.Place.Lat;

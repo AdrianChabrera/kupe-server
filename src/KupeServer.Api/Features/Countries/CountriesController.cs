@@ -31,7 +31,7 @@ public class CountriesController(CountriesService countriesService) : Controller
         return Ok(languages);
     }
 
-        [HttpGet("places")]
+    [HttpGet("places")]
     public async Task<ActionResult<List<PlaceSummaryResponseDto>>> ListPlaces([FromQuery] PlaceSearchRequestDto request, CancellationToken ct)
     {
         var places = await countriesService.ListPlaces(request,ct);

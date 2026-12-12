@@ -1,3 +1,4 @@
+using KupeServer.Api.Common.Helpers;
 using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Trips.Dtos;
@@ -33,14 +34,27 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return new TripCreationResponseDto(trip);
     }
 
-    private async Task<Trip> FindTripEntity(Guid id, Guid userId, CancellationToken ct)
+    private async Task<Trip> FindTripEntity(Guid id, Guid userId, CancellationToken ct, string? language = null)
     {
-        var trip = await context.Trips.AsNoTracking()
+        var lang = TranslationHelper.NormalizeLanguage(language);
+
+        IQueryable<Trip> query = context.Trips
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(t => t.Destinations)
             .ThenInclude(td => td.Place)
             .ThenInclude(p => p.Country)
-            .Include(t => t.Companions)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .Include(t => t.Companions);
+
+        if (lang is not null)
+        {
+            query = query
+                .Include(t => t.Destinations)
+                .ThenInclude(td => td.Place)
+                .ThenInclude(p => p.Names.Where(n => n.Language == lang));
+        }
+
+        var trip = await query.FirstOrDefaultAsync(t => t.Id == id, ct);
 
         if (trip is null)
         {
@@ -55,9 +69,9 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return trip;
     }
 
-    internal async Task<TripDetailResponseDto> GetTrip(Guid id, Guid userId, CancellationToken ct)
+    internal async Task<TripDetailResponseDto> GetTrip(Guid id, Guid userId, CancellationToken ct, string? language = null)
     {
-        var trip = await FindTripEntity(id, userId, ct);
+        var trip = await FindTripEntity(id, userId, ct, language);
         
         return new TripDetailResponseDto(trip);
     }
@@ -143,15 +157,20 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return trips;
     }
 
-    internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid? tripId, Guid userId, CancellationToken ct)
+    internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid? tripId, Guid userId, CancellationToken ct, string? language = null)
     {
-        var tripDestinations = await FindTripDestinationEntities(tripId, userId, ct);
+        var tripDestinations = await FindTripDestinationEntities(tripId, userId, ct, language);
         return tripDestinations.Select(td => new TripDestinationResponseDto(td));
     }
 
-    private async Task<IEnumerable<TripDestination>> FindTripDestinationEntities(Guid? tripId, Guid userId, CancellationToken ct)
+    private async Task<List<TripDestination>> FindTripDestinationEntities(
+        Guid? tripId, Guid userId, CancellationToken ct, string? language = null)
     {
-        var tripDestinationsQuery = context.TripDestinations.AsNoTracking()
+        var lang = TranslationHelper.NormalizeLanguage(language);
+
+        var query = context.TripDestinations
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(td => td.Place)
             .ThenInclude(p => p.Country)
             .Include(td => td.Trip)
@@ -160,11 +179,17 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         if (tripId.HasValue)
         {
-            tripDestinationsQuery = tripDestinationsQuery.Where(td => td.TripId == tripId.Value);
+            query = query.Where(td => td.TripId == tripId.Value);
         }
 
-        var tripDestinations = await tripDestinationsQuery.ToListAsync(ct);
-        return tripDestinations;
+        if (lang is not null)
+        {
+            query = query
+                .Include(td => td.Place)
+                .ThenInclude(p => p.Names.Where(n => n.Language == lang));
+        }
+
+        return await query.ToListAsync(ct);
     }
 
     internal async Task<IEnumerable<OccupiedDatesResponseDto>> GetOccupiedDates(Guid userId, CancellationToken ct)

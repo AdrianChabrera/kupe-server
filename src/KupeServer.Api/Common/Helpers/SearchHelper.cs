@@ -1,4 +1,4 @@
-namespace KupeServer.Api.Common.Tools;
+namespace KupeServer.Api.Common.Helpers;
 
 public static class SearchHelper
 {
