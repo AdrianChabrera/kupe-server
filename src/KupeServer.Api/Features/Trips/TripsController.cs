@@ -27,13 +27,6 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         return StatusCode(StatusCodes.Status200OK, trips);
     }
 
-    [HttpGet("destinations")]
-    public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListAllTripDestinations(CancellationToken ct, [FromQuery] string? language = null)
-    {
-        var userId = currentUser.Id;
-        var destinations = await tripsService.ListTripDestinations(null, userId, ct, language);
-        return StatusCode(StatusCodes.Status200OK, destinations);
-    }
 
     [HttpGet("{tripId:guid}/destinations")]
     public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListTripDestinations(Guid tripId, CancellationToken ct, [FromQuery] string? language = null)
@@ -66,17 +59,21 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         var occupiedDates = await tripsService.GetOccupiedDates(userId, ct);
         return StatusCode(StatusCodes.Status200OK, occupiedDates);
     }
-/*
+
     [HttpGet("destinations/visited")]
-    public async Task<ActionResult<IEnumerable<VisitedDestinationResponseDto>>> GetVisitedDestinations(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<VisitedDestinationResponseDto>>> GetVisitedDestinations(CancellationToken ct, [FromQuery] string? language = null)
     {
+        var userId = currentUser.Id;
+        var visitedDestinations = await tripsService.GetVisitedDestinations(userId, ct, language);
+        return StatusCode(StatusCodes.Status200OK, visitedDestinations);
 
     }
 
     [HttpGet("destinations/{placeId:guid}/visits")]
-    public async Task<ActionResult<IEnumerable<DestinationVisit>>> GetDestinationVisits(Guid placeId, CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<DestinationVisitResponseDto>>> GetDestinationVisits(Guid placeId, CancellationToken ct)
     {
-
+        var userId = currentUser.Id;
+        var destinationVisits = await tripsService.GetDestinationVisits(placeId, userId, ct);
+        return StatusCode(StatusCodes.Status200OK, destinationVisits);
     }
-*/
 }

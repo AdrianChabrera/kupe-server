@@ -157,14 +157,38 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return trips;
     }
 
-    internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid? tripId, Guid userId, CancellationToken ct, string? language = null)
+    internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid tripId, Guid userId, CancellationToken ct, string? language = null)
     {
-        var tripDestinations = await FindTripDestinationEntities(tripId, userId, ct, language);
+        var tripDestinations = await FindTripDestinationEntitiesByUserAndTrip(userId, tripId, ct, language);
         return tripDestinations.Select(td => new TripDestinationResponseDto(td));
     }
 
-    private async Task<List<TripDestination>> FindTripDestinationEntities(
-        Guid? tripId, Guid userId, CancellationToken ct, string? language = null)
+    private async Task<List<TripDestination>> FindTripDestinationEntitiesByUser(Guid userId, CancellationToken ct, string? language = null)
+    {
+        var query = BuildTripDestinationEntitiesQuery(userId, language);
+        return await query.ToListAsync(ct);
+    }
+
+    private async Task<List<TripDestination>> FindTripDestinationEntitiesByUserAndTrip(Guid userId, Guid tripId, CancellationToken ct, string? language = null)
+    {
+        var query = BuildTripDestinationEntitiesQuery(userId, language);
+        query = query.Where(td => td.TripId == tripId)
+            .OrderBy(td => td.StartDate).ThenBy(td => td.EndDate);
+
+        return await query.ToListAsync(ct);
+    }
+
+    private async Task<List<TripDestination>> FindTripDestinationEntitiesByUserAndPlace(Guid userId, Guid placeId, CancellationToken ct, string? language = null)
+    {
+        var query = BuildTripDestinationEntitiesQuery(userId, language);
+        query = query.Where(td => td.PlaceId == placeId)
+             .OrderBy(td => td.StartDate).ThenBy(td => td.EndDate);
+
+        return await query.ToListAsync(ct);
+    }
+
+    private IQueryable<TripDestination> BuildTripDestinationEntitiesQuery(
+        Guid userId, string? language = null)
     {
         var lang = TranslationHelper.NormalizeLanguage(language);
 
@@ -177,11 +201,6 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
             .ThenInclude(t => t.Companions)
             .Where(td => td.Trip.Companions.Any(c => c.UserId == userId));
 
-        if (tripId.HasValue)
-        {
-            query = query.Where(td => td.TripId == tripId.Value);
-        }
-
         if (lang is not null)
         {
             query = query
@@ -189,7 +208,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
                 .ThenInclude(p => p.Names.Where(n => n.Language == lang));
         }
 
-        return await query.ToListAsync(ct);
+        return query;
     }
 
     internal async Task<IEnumerable<OccupiedDatesResponseDto>> GetOccupiedDates(Guid userId, CancellationToken ct)
@@ -207,5 +226,24 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
                     var endDate = t.EndDate!.Value;
                     return new OccupiedDatesResponseDto(t.Id, startDate, endDate);
                 });
+    }
+
+    internal async Task<IEnumerable<VisitedDestinationResponseDto>> GetVisitedDestinations(Guid userId, CancellationToken ct, string? language = null)
+    {
+        var destinations = await FindTripDestinationEntitiesByUser(userId, ct, language);
+
+        return destinations
+            .GroupBy(td => td.PlaceId)
+            .Select(g => new VisitedDestinationResponseDto(
+                g.First(),
+                DatesHelper.GetDestinationStatus(g.First())
+            ));
+    }
+
+    internal async Task<IEnumerable<DestinationVisitResponseDto>> GetDestinationVisits(Guid placeId, Guid userId, CancellationToken ct)
+    {
+        var destinations = await FindTripDestinationEntitiesByUserAndPlace(userId, placeId, ct, null);
+
+        return destinations.Select(td => new DestinationVisitResponseDto(td));
     }
 }
