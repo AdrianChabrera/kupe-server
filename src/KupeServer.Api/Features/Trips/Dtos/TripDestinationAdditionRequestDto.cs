@@ -1,13 +1,9 @@
 using System.ComponentModel.DataAnnotations;
-using KupeServer.Api.Features.Trips.Enums;
 
 namespace KupeServer.Api.Features.Trips.Dtos;
 
-public class TripDestinationAdditionRequestDto
+public class TripDestinationAdditionRequestDto : ITripDestinationRequestDto
 {
-    [Required(ErrorMessage = "TripId is required.")]
-    public Guid TripId { get; set; }
-
     [Required(ErrorMessage = "PlaceId is required.")]
     public Guid PlaceId { get; set; }
 

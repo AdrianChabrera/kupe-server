@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using KupeServer.Api.Common.Exceptions;
-using KupeServer.Api.Features.Auth;
 using KupeServer.Api.Features.Countries.Exceptions;
 using KupeServer.Api.Features.Users.Exceptions;
 using KupeServer.Api.Features.Auth.Exceptions;
@@ -59,6 +58,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             UnsupportedExternalProviderException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidRegistrationTokenException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidDestinationDatesException => (StatusCodes.Status400BadRequest, exception.Message),
+            DuplicatedDestinationsInRequestException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidCredentialsException => (StatusCodes.Status401Unauthorized, exception.Message),
             InvalidRefreshTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
             InvalidExternalTokenException => (StatusCodes.Status401Unauthorized, exception.Message),
@@ -67,6 +67,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             LanguageNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             TravelStyleNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             TravelInterestNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+            KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             UsernameAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
             EmailAlreadyExistsException => (StatusCodes.Status409Conflict, exception.Message),
             ExternalEmailConflictException => (StatusCodes.Status409Conflict, exception.Message),

@@ -34,12 +34,134 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return new TripCreationResponseDto(trip);
     }
 
-    private async Task<Trip> FindTripEntity(Guid id, Guid userId, CancellationToken ct, string? language = null)
+    internal async Task<TripDetailResponseDto> EditTrip(Guid tripId, TripEditRequestDto request, Guid userId, CancellationToken ct, string? language = null)
+    {
+        await using var tx = await context.Database.BeginTransactionAsync(ct);
+        await AcquireUserLockAsync(userId, ct);
+
+        var trip = await FindTripEntity(tripId, userId, ct, track: true);
+
+        CheckIfUserIsOwnerOfTrip(trip, userId);
+
+        trip.Name = request.Name;
+        trip.Description = request.Description;
+        trip.Visibility = request.Visibility ?? trip.Visibility;
+        context.Entry(trip).Property(t => t.UpdatedAt).IsModified = true;
+
+        if (request.Destinations is not null)
+        {
+            var incoming = request.Destinations;
+
+            var incomingIds = incoming
+                .Where(d => d.DestinationId.HasValue)
+                .Select(d => d.DestinationId!.Value)
+                .ToList();
+
+            foreach (var destinationRequest in incoming)
+            {
+                CheckIfDestinationDatesAreOneAfterAnother(destinationRequest);
+            }
+
+            await CheckIfRequestHasDuplicatedDestinations(incomingIds);
+            await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
+
+            await DeleteTripDestinationsNotInRequestWhenEditing(trip, incomingIds, ct);
+            await AddOrUpdateTripDestinationsWhenEditing(trip, incoming, ct);
+
+            CheckTripDestinationsContinuity(trip.Destinations);
+            await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
+        }
+
+        await context.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        context.ChangeTracker.Clear();
+
+        return await GetTrip(tripId, userId, ct, language);
+    }
+
+    private async Task DeleteTripDestinationsNotInRequestWhenEditing(Trip trip, IEnumerable<Guid> incomingIds, CancellationToken ct)
+    {
+        var incomingIdSet = incomingIds.ToHashSet();
+        var toRemove = trip.Destinations
+            .Where(d => !incomingIdSet.Contains(d.Id))
+            .ToList();
+
+        context.TripDestinations.RemoveRange(toRemove);
+        foreach (TripDestination removed in toRemove)
+        {
+            trip.Destinations.Remove(removed);
+        }
+    }
+
+    private static async Task AddOrUpdateTripDestinationsWhenEditing(Trip trip, IEnumerable<TripDestinationEditRequestDto> incoming, CancellationToken ct)
+    {
+        foreach (TripDestinationEditRequestDto destinationRequest in incoming)
+        {
+            if (destinationRequest.DestinationId.HasValue)
+            {
+                var existing = trip.Destinations.FirstOrDefault(d => d.Id == destinationRequest.DestinationId.Value)
+                    ?? throw new KeyNotFoundException($"Destination with id {destinationRequest.DestinationId} not found in trip {trip.Id}");
+
+                existing.PlaceId = destinationRequest.PlaceId;
+                existing.StartDate = destinationRequest.StartDate;
+                existing.EndDate = destinationRequest.EndDate;
+            }
+            else
+            {
+                trip.Destinations.Add(new TripDestination
+                {
+                    TripId = trip.Id,
+                    PlaceId = destinationRequest.PlaceId,
+                    StartDate = destinationRequest.StartDate,
+                    EndDate = destinationRequest.EndDate
+                });
+            }
+        }
+    }
+
+    internal async Task<TripDestinationResponseDto> AddDestination(Guid tripId, TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
+    {
+        await using var tx = await context.Database.BeginTransactionAsync(ct);
+        await AcquireUserLockAsync(userId, ct);
+
+        var trip = await FindTripEntity(tripId, userId, ct, track: true);
+
+        CheckIfUserIsOwnerOfTrip(trip, userId);
+        CheckIfDestinationDatesAreOneAfterAnother(request);
+        CheckTripDestinationsContinuity(trip.Destinations);
+        await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
+
+        await countriesService.FindPlaceEntity(request.PlaceId, ct);
+
+        var tripDestination = new TripDestination
+        {
+            TripId = tripId,
+            PlaceId = request.PlaceId,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+        };
+
+        trip.Destinations.Add(tripDestination);
+        context.Entry(trip).Property(t => t.UpdatedAt).IsModified = true;
+
+        await context.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var saved = await context.TripDestinations.AsNoTracking()
+            .Include(d => d.Place).ThenInclude(p => p.Country)
+            .Include(d => d.Place).ThenInclude(p => p.Names)
+            .FirstAsync(d => d.Id == tripDestination.Id, ct);
+
+        return new TripDestinationResponseDto(saved);
+    }
+
+    private async Task<Trip> FindTripEntity(Guid id, Guid userId, CancellationToken ct, string? language = null, bool track = false)
     {
         var lang = TranslationHelper.NormalizeLanguage(language);
 
-        IQueryable<Trip> query = context.Trips
-            .AsNoTracking()
+        IQueryable<Trip> query = track ? context.Trips : context.Trips.AsNoTracking();
+
+        query = query
             .AsSplitQuery()
             .Include(t => t.Destinations)
             .ThenInclude(td => td.Place)
@@ -61,81 +183,16 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
             throw new KeyNotFoundException($"Trip with id {id} not found");
         }
 
-        if (trip.Companions.All(c => c.UserId != userId))
-        {
-            throw new UnauthorizedAccessException($"User {userId} is not a companion of trip {id}");
-        }
-
         return trip;
     }
 
     internal async Task<TripDetailResponseDto> GetTrip(Guid id, Guid userId, CancellationToken ct, string? language = null)
     {
         var trip = await FindTripEntity(id, userId, ct, language);
+
+        CheckIfUserIsCompanionOfTrip(trip, userId);
         
         return new TripDetailResponseDto(trip);
-    }
-
-    internal async Task<TripDestinationAdditionResponseDto> AddDestination(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
-    {
-        var trip = await FindTripEntity(request.TripId, userId, ct);
-
-        if (trip.Destinations.Count > 0)
-        {
-            CheckIfDestinationDatesAreValid(request, trip.StartDate!.Value, trip.EndDate!.Value);
-        }
-        await CheckIfDestinationDatesOverlapWithExistingTrips(request, userId, ct);
-
-        var place = await countriesService.FindPlaceEntity(request.PlaceId, ct);
-
-        var tripDestination = new TripDestination
-        {
-            TripId = request.TripId,
-            PlaceId = request.PlaceId,
-            StartDate = request.StartDate,
-            EndDate = request.EndDate,
-        };
-        
-        context.TripDestinations.Add(tripDestination);
-        trip.Destinations.Add(tripDestination);
-        await context.SaveChangesAsync(ct);
-
-        return new TripDestinationAdditionResponseDto(tripDestination);
-    }
-
-    private static void CheckIfDestinationDatesAreValid(TripDestinationAdditionRequestDto request, DateOnly tripCurrentStartDate, DateOnly tripCurrentEndDate)
-    {
-        if (request.StartDate > request.EndDate)
-        {
-            throw new InvalidDestinationDatesException($"Destination start date {request.StartDate} cannot be after end date {request.EndDate}");
-        }
-        if (!(request.StartDate == tripCurrentEndDate.AddDays(1) || 
-                request.StartDate == tripCurrentEndDate ||
-                request.EndDate == tripCurrentStartDate.AddDays(-1) ||
-                request.EndDate == tripCurrentStartDate
-        ))
-        {
-            throw new InvalidDestinationDatesException($"New destinations dates must be next to the current trip dates: {tripCurrentStartDate} - {tripCurrentEndDate}");
-        }
-    }
-
-    private async Task CheckIfDestinationDatesOverlapWithExistingTrips(TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
-    {
-        var overlappingTrips = await context.Trips.AsNoTracking()
-            .Include(t => t.Destinations)
-            .Where(t => t.Companions.Any(c => c.UserId == userId))
-            .Where(t => t.Id != request.TripId)
-            .Where(t => t.Destinations.Any(td =>
-                (request.StartDate >= td.StartDate && request.StartDate <= td.EndDate) ||
-                (request.EndDate >= td.StartDate && request.EndDate <= td.EndDate) ||
-                (request.StartDate <= td.StartDate && request.EndDate >= td.EndDate)
-            ))
-            .ToListAsync(ct);
-
-        if (overlappingTrips.Count != 0)
-        {
-            throw new OverlappingTripDatesException($"The destination dates {request.StartDate} - {request.EndDate} overlap with existing trips for this user");
-        }
     }
 
     internal async Task<IEnumerable<TripSummaryResponseDto>> ListTrips(Guid userId, CancellationToken ct)
@@ -246,4 +303,96 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         return destinations.Select(td => new DestinationVisitResponseDto(td));
     }
+    private static void CheckIfDestinationDatesAreOneAfterAnother(ITripDestinationRequestDto request)
+    {
+        if (request.StartDate > request.EndDate)
+        {
+            throw new InvalidDestinationDatesException($"Destination start date {request.StartDate} cannot be after end date {request.EndDate}");
+        }
+    }
+
+    private static void CheckTripDestinationsContinuity(ICollection<TripDestination> destinations)
+    {
+        if (destinations.Count <= 1) return;
+
+        var ordered = destinations.OrderBy(d => d.StartDate).ThenBy(d => d.EndDate).ToList();
+
+        for (int i = 1; i < ordered.Count; i++)
+        {
+            var prev = ordered[i - 1];
+            var curr = ordered[i];
+
+            bool isContiguous = curr.StartDate == prev.EndDate || curr.StartDate == prev.EndDate.AddDays(1);
+            if (!isContiguous)
+            {
+                throw new InvalidDestinationDatesException(
+                    $"Destination dates {curr.StartDate} - {curr.EndDate} must be contiguous to {prev.StartDate} - {prev.EndDate}");
+            }
+        }
+    }
+
+    private async Task CheckIfDestinationDatesOverlapWithExistingTrips(Guid tripId, ICollection<TripDestination> destinations, Guid userId, CancellationToken ct)
+    {
+        if (destinations.Count == 0) return;
+
+        var minStart = destinations.Min(d => d.StartDate);
+        var maxEnd = destinations.Max(d => d.EndDate);
+
+        var hasOverlap = await context.Trips.AsNoTracking()
+            .Where(t => t.Id != tripId && t.Companions.Any(c => c.UserId == userId))
+            .AnyAsync(t => t.Destinations.Any(td =>
+                minStart <= td.EndDate && maxEnd >= td.StartDate
+            ), ct);
+
+        if (hasOverlap)
+        {
+            throw new OverlappingTripDatesException($"The trip dates {minStart} - {maxEnd} overlap with existing trips for this user");
+        }
+    }
+
+    private static void CheckIfUserIsCompanionOfTrip(Trip trip, Guid userId)
+    {
+        if (trip.Companions.All(c => c.UserId != userId))
+        {
+            throw new KeyNotFoundException($"Trip with id {trip.Id} not found");
+        }
+    }
+
+    private static void CheckIfUserIsOwnerOfTrip(Trip trip, Guid userId)
+    {
+        if (trip.Companions.All(c => c.UserId != userId || c.Role != CompanionRole.Owner))
+        {
+            throw new KeyNotFoundException($"Trip with id {trip.Id} not found");
+        }
+    }
+
+    private async Task CheckIfAnyIncomingPlaceDoesNotExist(ICollection<ITripDestinationRequestDto> incoming, CancellationToken ct)
+    {
+        var placeIds = incoming.Select(d => d.PlaceId).Distinct().ToList();
+        var existingPlaceIds = await context.Places.AsNoTracking()
+            .Where(p => placeIds.Contains(p.Id))
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+
+        if (existingPlaceIds.Count != placeIds.Count)
+        {
+            var missing = placeIds.Except(existingPlaceIds).First();
+            throw new KeyNotFoundException($"Place with id {missing} not found");
+        }
+    }
+
+    private static async Task CheckIfRequestHasDuplicatedDestinations(ICollection<Guid> incomingIds)
+    {
+        if (incomingIds.Count != incomingIds.Distinct().Count())
+            {
+                throw new DuplicatedDestinationsInRequestException("The same destination id appears more than once in the request.");
+            }
+    }
+
+    private Task AcquireUserLockAsync(Guid userId, CancellationToken ct) =>
+        context.Database.ExecuteSqlRawAsync(
+            "SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))",
+            new object[] { userId.ToString() },
+            ct);
+    
 }

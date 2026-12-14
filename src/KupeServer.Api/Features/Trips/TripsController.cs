@@ -27,7 +27,6 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         return StatusCode(StatusCodes.Status200OK, trips);
     }
 
-
     [HttpGet("{tripId:guid}/destinations")]
     public async Task<ActionResult<IEnumerable<TripDestinationResponseDto>>> ListTripDestinations(Guid tripId, CancellationToken ct, [FromQuery] string? language = null)
     {
@@ -44,11 +43,19 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         return StatusCode(StatusCodes.Status201Created,  tripResponse);
     }
 
-    [HttpPost("destinations/add-destination")]
-    public async Task<ActionResult<TripDestinationAdditionResponseDto>> AddDestination(TripDestinationAdditionRequestDto request, CancellationToken ct)
+    [HttpPut("{tripId:guid}")]
+    public async Task<ActionResult<TripDetailResponseDto>> EditTrip(Guid tripId, TripEditRequestDto request, CancellationToken ct, [FromQuery] string? language = null)
     {
         var userId = currentUser.Id;
-        var destinationResponse = await tripsService.AddDestination(request, userId, ct);
+        var tripResponse = await tripsService.EditTrip(tripId, request, userId, ct, language);
+        return StatusCode(StatusCodes.Status200OK, tripResponse);
+    }
+
+    [HttpPost("{tripId:guid}/destinations")]
+    public async Task<ActionResult<TripDestinationResponseDto>> AddDestination(Guid tripId, TripDestinationAdditionRequestDto request, CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var destinationResponse = await tripsService.AddDestination(tripId,request, userId, ct);
         return StatusCode(StatusCodes.Status201Created, destinationResponse);
     }
 

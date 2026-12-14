@@ -1,8 +1,9 @@
+using KupeServer.Api.Common.Entities;
 using KupeServer.Api.Features.Trips.Enums;
 
 namespace KupeServer.Api.Features.Trips.Entities;
 
-    public class Trip
+    public class Trip  : IAuditable
     {
         public Guid Id { get; set; }
         public string Name { get; set; } = null!;
