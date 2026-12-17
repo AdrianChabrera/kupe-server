@@ -11,8 +11,11 @@ namespace KupeServer.Api.Features.Trips;
 
 public class TripsService(AppDbContext context, CountriesService countriesService)
 {
-    internal async Task<TripCreationResponseDto> CreateTrip(TripCreationRequestDto request, Guid userId, CancellationToken ct)
+    internal async Task<TripDetailResponseDto> CreateTrip(TripEditCreateRequestDto request, Guid userId, CancellationToken ct)
     {
+        await using var tx = await context.Database.BeginTransactionAsync(ct);
+        await AcquireUserLockAsync(userId, ct);
+
         var owner = new Companion
         {
             UserId = userId,
@@ -28,13 +31,37 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         trip.Companions.Add(owner);
 
+        if (request.Destinations is not null)
+        {
+            var incoming = request.Destinations;
+
+            var incomingIds = incoming
+                .Where(d => d.DestinationId.HasValue)
+                .Select(d => d.DestinationId!.Value)
+                .ToList();
+
+            foreach (var destinationRequest in incoming)
+            {
+                CheckIfDestinationDatesAreOneAfterAnother(destinationRequest);
+            }
+
+            await CheckIfRequestHasDuplicatedDestinations(incomingIds);
+            await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
+
+            await AddOrUpdateTripDestinationsWhenEditingOrCreating(trip, incoming, ct);
+
+            CheckTripDestinationsContinuity(trip.Destinations);
+            await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
+        }
+
         context.Trips.Add(trip);
         await context.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
-        return new TripCreationResponseDto(trip);
+        return await GetTrip(trip.Id, userId, ct);
     }
 
-    internal async Task<TripDetailResponseDto> EditTrip(Guid tripId, TripEditRequestDto request, Guid userId, CancellationToken ct, string? language = null)
+    internal async Task<TripDetailResponseDto> EditTrip(Guid tripId, TripEditCreateRequestDto request, Guid userId, CancellationToken ct, string? language = null)
     {
         await using var tx = await context.Database.BeginTransactionAsync(ct);
         await AcquireUserLockAsync(userId, ct);
@@ -66,7 +93,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
             await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
 
             await DeleteTripDestinationsNotInRequestWhenEditing(trip, incomingIds, ct);
-            await AddOrUpdateTripDestinationsWhenEditing(trip, incoming, ct);
+            await AddOrUpdateTripDestinationsWhenEditingOrCreating(trip, incoming, ct);
 
             CheckTripDestinationsContinuity(trip.Destinations);
             await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
@@ -93,7 +120,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
-    private static async Task AddOrUpdateTripDestinationsWhenEditing(Trip trip, IEnumerable<TripDestinationEditRequestDto> incoming, CancellationToken ct)
+    private static async Task AddOrUpdateTripDestinationsWhenEditingOrCreating(Trip trip, IEnumerable<TripDestinationEditRequestDto> incoming, CancellationToken ct)
     {
         foreach (TripDestinationEditRequestDto destinationRequest in incoming)
         {

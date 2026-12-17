@@ -36,7 +36,7 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
     }
 
     [HttpPost]
-    public async Task<ActionResult<TripCreationResponseDto>> CreateTrip(TripCreationRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<TripDetailResponseDto>> CreateTrip(TripEditCreateRequestDto request, CancellationToken ct)
     {
         var userId = currentUser.Id;
         var tripResponse = await tripsService.CreateTrip(request, userId, ct);
@@ -44,7 +44,7 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
     }
 
     [HttpPut("{tripId:guid}")]
-    public async Task<ActionResult<TripDetailResponseDto>> EditTrip(Guid tripId, TripEditRequestDto request, CancellationToken ct, [FromQuery] string? language = null)
+    public async Task<ActionResult<TripDetailResponseDto>> EditTrip(Guid tripId, TripEditCreateRequestDto request, CancellationToken ct, [FromQuery] string? language = null)
     {
         var userId = currentUser.Id;
         var tripResponse = await tripsService.EditTrip(tripId, request, userId, ct, language);
