@@ -1,6 +1,5 @@
 using KupeServer.Api.Common.Helpers;
 using KupeServer.Api.Data;
-using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Trips.Dtos;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Trips.Enums;
@@ -9,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Trips;
 
-public class TripsService(AppDbContext context, CountriesService countriesService)
+public class TripsService(AppDbContext context)
 {
     internal async Task<TripDetailResponseDto> CreateTrip(TripEditCreateRequestDto request, Guid userId, CancellationToken ct)
     {
@@ -33,25 +32,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         if (request.Destinations is not null)
         {
-            var incoming = request.Destinations;
-
-            var incomingIds = incoming
-                .Where(d => d.DestinationId.HasValue)
-                .Select(d => d.DestinationId!.Value)
-                .ToList();
-
-            foreach (var destinationRequest in incoming)
-            {
-                CheckIfDestinationDatesAreOneAfterAnother(destinationRequest);
-            }
-
-            await CheckIfRequestHasDuplicatedDestinations(incomingIds);
-            await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
-
-            await AddOrUpdateTripDestinationsWhenEditingOrCreating(trip, incoming, ct);
-
-            CheckTripDestinationsContinuity(trip.Destinations);
-            await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
+            await ApplyDestinations(trip, request.Destinations, userId, ct);
         }
 
         context.Trips.Add(trip);
@@ -77,26 +58,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
 
         if (request.Destinations is not null)
         {
-            var incoming = request.Destinations;
-
-            var incomingIds = incoming
-                .Where(d => d.DestinationId.HasValue)
-                .Select(d => d.DestinationId!.Value)
-                .ToList();
-
-            foreach (var destinationRequest in incoming)
-            {
-                CheckIfDestinationDatesAreOneAfterAnother(destinationRequest);
-            }
-
-            await CheckIfRequestHasDuplicatedDestinations(incomingIds);
-            await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
-
-            await DeleteTripDestinationsNotInRequestWhenEditing(trip, incomingIds, ct);
-            await AddOrUpdateTripDestinationsWhenEditingOrCreating(trip, incoming, ct);
-
-            CheckTripDestinationsContinuity(trip.Destinations);
-            await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
+            await ApplyDestinations(trip, request.Destinations, userId, ct);
         }
 
         await context.SaveChangesAsync(ct);
@@ -106,11 +68,34 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         return await GetTrip(tripId, userId, ct, language);
     }
 
-    private async Task DeleteTripDestinationsNotInRequestWhenEditing(Trip trip, IEnumerable<Guid> incomingIds, CancellationToken ct)
+    private async Task ApplyDestinations(Trip trip, IEnumerable<TripDestinationEditRequestDto> requested, Guid userId, CancellationToken ct)
     {
-        var incomingIdSet = incomingIds.ToHashSet();
+        var incoming = requested.OrderBy(d => d.StartDate).ThenBy(d => d.EndDate).ToList();
+
+        foreach (var destinationRequest in incoming)
+        {
+            CheckIfDestinationDatesAreOneAfterAnother(destinationRequest);
+        }
+
+        CheckIfRequestHasDuplicatedDestinations(incoming);
+        await CheckIfAnyIncomingPlaceDoesNotExist(incoming, ct);
+        CheckDestinationsContinuity(incoming);
+        await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, incoming, userId, ct);
+
+        var normalized = FuseConsecutiveDestinationsWithSamePlaces(incoming);
+
+        SyncTripDestinations(trip, normalized);
+    }
+
+    private void SyncTripDestinations(Trip trip, IReadOnlyList<TripDestinationEditRequestDto> normalized)
+    {
+        var keepIds = normalized
+            .Where(d => d.DestinationId.HasValue)
+            .Select(d => d.DestinationId!.Value)
+            .ToHashSet();
+
         var toRemove = trip.Destinations
-            .Where(d => !incomingIdSet.Contains(d.Id))
+            .Where(d => !keepIds.Contains(d.Id))
             .ToList();
 
         context.TripDestinations.RemoveRange(toRemove);
@@ -118,11 +103,8 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         {
             trip.Destinations.Remove(removed);
         }
-    }
 
-    private static async Task AddOrUpdateTripDestinationsWhenEditingOrCreating(Trip trip, IEnumerable<TripDestinationEditRequestDto> incoming, CancellationToken ct)
-    {
-        foreach (TripDestinationEditRequestDto destinationRequest in incoming)
+        foreach (TripDestinationEditRequestDto destinationRequest in normalized)
         {
             if (destinationRequest.DestinationId.HasValue)
             {
@@ -146,6 +128,32 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
+    internal static List<TripDestinationEditRequestDto> FuseConsecutiveDestinationsWithSamePlaces(IEnumerable<TripDestinationEditRequestDto> incoming)
+    {
+        var merged = new List<TripDestinationEditRequestDto>();
+
+        foreach (TripDestinationEditRequestDto destination in incoming)
+        {
+            if (merged.Count > 0 && merged[^1].PlaceId == destination.PlaceId)
+            {
+                var last = merged[^1];
+                merged[^1] = new TripDestinationEditRequestDto
+                {
+                    DestinationId = last.DestinationId ?? destination.DestinationId,
+                    PlaceId = last.PlaceId,
+                    StartDate = last.StartDate,
+                    EndDate = last.EndDate >= destination.EndDate ? last.EndDate : destination.EndDate
+                };
+            }
+            else
+            {
+                merged.Add(destination);
+            }
+        }
+
+        return merged;
+    }
+
     internal async Task DeleteTrip(Guid tripId, Guid userId, CancellationToken ct)
     {
         var trip = await FindTripEntity(tripId, userId, ct, track: true);
@@ -164,30 +172,39 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         var trip = await FindTripEntity(tripId, userId, ct, track: true);
 
         CheckIfUserIsOwnerOfTrip(trip, userId);
-        CheckIfDestinationDatesAreOneAfterAnother(request);
-        CheckTripDestinationsContinuity(trip.Destinations);
-        await CheckIfDestinationDatesOverlapWithExistingTrips(trip.Id, trip.Destinations, userId, ct);
 
-        await countriesService.FindPlaceEntity(request.PlaceId, ct);
+        var requested = trip.Destinations
+            .Select(d => new TripDestinationEditRequestDto
+            {
+                DestinationId = d.Id,
+                PlaceId = d.PlaceId,
+                StartDate = d.StartDate,
+                EndDate = d.EndDate
+            })
+            .Append(new TripDestinationEditRequestDto
+            {
+                PlaceId = request.PlaceId,
+                StartDate = request.StartDate,
+                EndDate = request.EndDate
+            })
+            .ToList();
 
-        var tripDestination = new TripDestination
-        {
-            TripId = tripId,
-            PlaceId = request.PlaceId,
-            StartDate = request.StartDate,
-            EndDate = request.EndDate,
-        };
-
-        trip.Destinations.Add(tripDestination);
+        await ApplyDestinations(trip, requested, userId, ct);
         context.Entry(trip).Property(t => t.UpdatedAt).IsModified = true;
 
         await context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
+        var resultId = trip.Destinations
+            .First(d => d.PlaceId == request.PlaceId
+                     && d.StartDate <= request.StartDate
+                     && d.EndDate >= request.EndDate)
+            .Id;
+
         var saved = await context.TripDestinations.AsNoTracking()
             .Include(d => d.Place).ThenInclude(p => p.Country)
             .Include(d => d.Place).ThenInclude(p => p.Names)
-            .FirstAsync(d => d.Id == tripDestination.Id, ct);
+            .FirstAsync(d => d.Id == resultId, ct);
 
         return new TripDestinationResponseDto(saved);
     }
@@ -348,16 +365,12 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
-    private static void CheckTripDestinationsContinuity(ICollection<TripDestination> destinations)
+    internal static void CheckDestinationsContinuity(IReadOnlyList<ITripDestinationRequestDto> destinations)
     {
-        if (destinations.Count <= 1) return;
-
-        var ordered = destinations.OrderBy(d => d.StartDate).ThenBy(d => d.EndDate).ToList();
-
-        for (int i = 1; i < ordered.Count; i++)
+        for (int i = 1; i < destinations.Count; i++)
         {
-            var prev = ordered[i - 1];
-            var curr = ordered[i];
+            var prev = destinations[i - 1];
+            var curr = destinations[i];
 
             bool isContiguous = curr.StartDate == prev.EndDate || curr.StartDate == prev.EndDate.AddDays(1);
             if (!isContiguous)
@@ -368,7 +381,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
-    private async Task CheckIfDestinationDatesOverlapWithExistingTrips(Guid tripId, ICollection<TripDestination> destinations, Guid userId, CancellationToken ct)
+    private async Task CheckIfDestinationDatesOverlapWithExistingTrips(Guid tripId, IReadOnlyCollection<ITripDestinationRequestDto> destinations, Guid userId, CancellationToken ct)
     {
         if (destinations.Count == 0) return;
 
@@ -403,7 +416,7 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
-    private async Task CheckIfAnyIncomingPlaceDoesNotExist(ICollection<ITripDestinationRequestDto> incoming, CancellationToken ct)
+    private async Task CheckIfAnyIncomingPlaceDoesNotExist(IEnumerable<ITripDestinationRequestDto> incoming, CancellationToken ct)
     {
         var placeIds = incoming.Select(d => d.PlaceId).Distinct().ToList();
         var existingPlaceIds = await context.Places.AsNoTracking()
@@ -418,12 +431,17 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
-    private static async Task CheckIfRequestHasDuplicatedDestinations(ICollection<Guid> incomingIds)
+    private static void CheckIfRequestHasDuplicatedDestinations(IEnumerable<TripDestinationEditRequestDto> incoming)
     {
-        if (incomingIds.Count != incomingIds.Distinct().Count())
-            {
-                throw new DuplicatedDestinationsInRequestException("The same destination id appears more than once in the request.");
-            }
+        var ids = incoming
+            .Where(d => d.DestinationId.HasValue)
+            .Select(d => d.DestinationId!.Value)
+            .ToList();
+
+        if (ids.Count != ids.Distinct().Count())
+        {
+            throw new DuplicatedDestinationsInRequestException("The same destination id appears more than once in the request.");
+        }
     }
 
     private Task AcquireUserLockAsync(Guid userId, CancellationToken ct) =>
@@ -431,5 +449,4 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
             "SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))",
             new object[] { userId.ToString() },
             ct);
-    
 }
