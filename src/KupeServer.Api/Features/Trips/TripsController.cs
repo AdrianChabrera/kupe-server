@@ -11,6 +11,30 @@ namespace KupeServer.Api.Features.Trips;
 public class TripsController(TripsService tripsService, ICurrentUser currentUser) : ControllerBase
 {
 
+    [HttpPost]
+    public async Task<ActionResult<TripDetailResponseDto>> CreateTrip(TripEditCreateRequestDto request, CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        var tripResponse = await tripsService.CreateTrip(request, userId, ct);
+        return StatusCode(StatusCodes.Status201Created,  tripResponse);
+    }
+
+    [HttpPut("{tripId:guid}")]
+    public async Task<ActionResult<TripDetailResponseDto>> EditTrip(Guid tripId, TripEditCreateRequestDto request, CancellationToken ct, [FromQuery] string? language = null)
+    {
+        var userId = currentUser.Id;
+        var tripResponse = await tripsService.EditTrip(tripId, request, userId, ct, language);
+        return StatusCode(StatusCodes.Status200OK, tripResponse);
+    }
+
+    [HttpDelete("{tripId:guid}")]
+    public async Task<IActionResult> DeleteTrip(Guid tripId, CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+        await tripsService.DeleteTrip(tripId, userId, ct);
+        return StatusCode(StatusCodes.Status204NoContent, null);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TripDetailResponseDto>> GetTrip(Guid id, CancellationToken ct, [FromQuery] string? language = null)
     {
@@ -33,22 +57,6 @@ public class TripsController(TripsService tripsService, ICurrentUser currentUser
         var userId = currentUser.Id;
         var destinations = await tripsService.ListTripDestinations(tripId, userId, ct, language);
         return StatusCode(StatusCodes.Status200OK, destinations);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<TripDetailResponseDto>> CreateTrip(TripEditCreateRequestDto request, CancellationToken ct)
-    {
-        var userId = currentUser.Id;
-        var tripResponse = await tripsService.CreateTrip(request, userId, ct);
-        return StatusCode(StatusCodes.Status201Created,  tripResponse);
-    }
-
-    [HttpPut("{tripId:guid}")]
-    public async Task<ActionResult<TripDetailResponseDto>> EditTrip(Guid tripId, TripEditCreateRequestDto request, CancellationToken ct, [FromQuery] string? language = null)
-    {
-        var userId = currentUser.Id;
-        var tripResponse = await tripsService.EditTrip(tripId, request, userId, ct, language);
-        return StatusCode(StatusCodes.Status200OK, tripResponse);
     }
 
     [HttpPost("{tripId:guid}/destinations")]

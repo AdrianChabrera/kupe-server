@@ -146,6 +146,16 @@ public class TripsService(AppDbContext context, CountriesService countriesServic
         }
     }
 
+    internal async Task DeleteTrip(Guid tripId, Guid userId, CancellationToken ct)
+    {
+        var trip = await FindTripEntity(tripId, userId, ct, track: true);
+
+        CheckIfUserIsOwnerOfTrip(trip, userId);
+
+        context.Trips.Remove(trip);
+        await context.SaveChangesAsync(ct);
+    }
+
     internal async Task<TripDestinationResponseDto> AddDestination(Guid tripId, TripDestinationAdditionRequestDto request, Guid userId, CancellationToken ct)
     {
         await using var tx = await context.Database.BeginTransactionAsync(ct);
