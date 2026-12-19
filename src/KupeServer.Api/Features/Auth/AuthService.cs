@@ -94,6 +94,7 @@ public class AuthService(
         {
             Username = request.Username,
             Email = pending.Email,
+            Bio = request.Bio?.Trim() ?? string.Empty,
             PasswordHash = pending.PasswordHash,
             Role = UserRole.User,
             CountryId = request.CountryId,

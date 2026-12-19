@@ -10,6 +10,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.HasIndex(x => x.Email).IsUnique();
         builder.HasIndex(x => x.Username).IsUnique();
+        builder.Property(x => x.Bio).HasMaxLength(256);
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
 
         builder.HasOne(x => x.Country)

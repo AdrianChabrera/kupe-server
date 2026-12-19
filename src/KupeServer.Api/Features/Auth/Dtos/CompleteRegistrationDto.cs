@@ -12,6 +12,9 @@ public class CompleteRegistrationDto
     [RegularExpression(@"^[a-zA-Z0-9_.-]+$", ErrorMessage = "Username can only contain letters, numbers, '.', '_' and '-'.")]
     public string Username { get; set; } = string.Empty;
 
+    [StringLength(256, ErrorMessage = "Bio must be up to 256 characters")]
+    public string? Bio {get; set; } = string.Empty;
+
     public Guid? CountryId { get; set; }
 
     [MaxLength(50, ErrorMessage = "Travel style code is too long.")]
