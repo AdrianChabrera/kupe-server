@@ -3,7 +3,8 @@ using KupeServer.Api.Data;
 using KupeServer.Api.Features.Trips.Dtos;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Trips.Enums;
-using KupeServer.Api.Features.Trips.Exceptions; 
+using KupeServer.Api.Features.Trips.Exceptions;
+using KupeServer.Api.Features.Users.Dtos;
 using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Trips;
@@ -255,18 +256,22 @@ public class TripsService(AppDbContext context)
         return trips.Select(t => new TripSummaryResponseDto(t));
     }
 
-    private async Task<IEnumerable<Trip>> FindTripEntities(Guid userId, CancellationToken ct)
-    {
-        var trips = await context.Trips.AsNoTracking()
-            .OrderByDescending(t => t.Destinations.Min(td => td.StartDate))
+    internal IQueryable<Trip> UserTrips(Guid userId)
+    {        
+        var trips = context.Trips
+            .AsNoTracking()
             .Include(t => t.Destinations)
-            .ThenInclude(td => td.Place)
-            .ThenInclude(p => p.Country)
+                .ThenInclude(td => td.Place)
+                    .ThenInclude(p => p.Country)
             .Include(t => t.Companions)
-            .Where(t => t.Companions.Any(c => c.UserId == userId))
-            .ToListAsync(ct);
+            .OrderByDescending(t => t.Destinations.Min(td => td.StartDate))
+            .Where(t => t.Companions.Any(c => c.UserId == userId));
+
         return trips;
     }
+
+    private async Task<List<Trip>> FindTripEntities(Guid userId, CancellationToken ct) =>
+        await UserTrips(userId).ToListAsync(ct);
 
     internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid tripId, Guid userId, CancellationToken ct, string? language = null)
     {

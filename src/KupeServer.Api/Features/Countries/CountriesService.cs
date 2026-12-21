@@ -119,6 +119,13 @@ public class CountriesService(AppDbContext context)
             .ToListAsync(ct);
     }
 
+    internal async Task<int> FindNumberOfCountries(CancellationToken ct)
+    {
+        var countriesCount = await context.Countries.AsNoTracking().CountAsync(ct);
+
+        return countriesCount;
+    }
+
     private static string? NormalizeLanguage(string? language) =>
         string.IsNullOrWhiteSpace(language)
             ? null
