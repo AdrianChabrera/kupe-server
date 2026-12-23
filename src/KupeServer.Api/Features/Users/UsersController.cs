@@ -45,4 +45,15 @@ public class UsersController(UsersService usersService, ICurrentUser currentUser
         return StatusCode(StatusCodes.Status200OK, profileStats);
     }
 
+    [Authorize]
+    [HttpPut("me")]
+    public async Task<IActionResult> EditUserProfile(EditProfileRequestDto request, CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+
+        await usersService.EditUserProfile(request, userId, ct);
+        
+        return NoContent();
+    }
+
 }

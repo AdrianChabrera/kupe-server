@@ -1,13 +1,14 @@
 using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries;
+using KupeServer.Api.Features.Countries.Exceptions;
 using KupeServer.Api.Features.Trips;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Users.Dtos;
 using KupeServer.Api.Features.Users.Entities;
+using KupeServer.Api.Features.Users.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Users;
-
 
 public class UsersService(AppDbContext context, TripsService tripsService, CountriesService countriesService, TimeProvider timeProvider)
 {
@@ -58,7 +59,7 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
             NumberOfTrips = numberOfTrips,
             NumberOfCountries = numberOfCountries,
             TotalTravelDays = totalTravelDays,
-            PercentageOfWorldExplored = 80.4
+            PercentageOfWorldExplored = percentage
         };
     }
 
@@ -77,9 +78,11 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
             .Count();
     }
 
-    internal async Task<User> FindUserEntity(Guid userId, CancellationToken ct)
+    internal async Task<User> FindUserEntity(Guid userId, CancellationToken ct, bool track = false)
     {
-        var user = await context.Users.AsNoTracking()
+        IQueryable<User> query = track ? context.Users : context.Users.AsNoTracking();
+
+        var user = await query
             .Include(u => u.Country)
             .Include(u => u.TravelStyle)
             .Include(u => u.TravelInterests)
@@ -89,5 +92,144 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
                 ?? throw new KeyNotFoundException($"User with id {userId} not found");
 
         return user;
+    }
+
+    internal async Task EditUserProfile(EditProfileRequestDto request, Guid userId, CancellationToken ct)
+    {
+        var user = await FindUserEntity(userId, ct, track: true);
+
+        var languageIds = request.LanguageIds?.Distinct().ToList() ?? [];
+        var travelStyleCode = string.IsNullOrWhiteSpace(request.TravelStyleCode) ? null : request.TravelStyleCode.Trim();
+        var travelInterestCodes = NormalizeTravelInterestCodes(request.TravelInterestCodes);
+
+        if (request.Username != user.Username)
+        {
+            await CheckIfUsernameIsAlreadyInUse(request.Username, ct);
+        }
+
+        await EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, travelInterestCodes, ct);
+
+        user.Username = request.Username;
+        user.Bio = request.Bio?.Trim() ?? string.Empty;
+        user.CountryId = request.CountryId;
+        user.TravelStyleCode = travelStyleCode;
+        SyncLanguages(user, languageIds);
+        SyncTravelInterests(user, travelInterestCodes);
+
+        if (context.ChangeTracker.HasChanges())
+        {
+            user.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
+        }
+
+        await context.SaveChangesAsync(ct);
+    }
+
+    private static void SyncLanguages(User user, List<Guid> languageIds)
+    {
+        var toRemove = user.Languages
+            .Where(l => !languageIds.Contains(l.LanguageId))
+            .ToList();
+
+        foreach (var language in toRemove)
+        {
+            user.Languages.Remove(language);
+        }
+
+        for (var i = 0; i < languageIds.Count; i++)
+        {
+            var existing = user.Languages.FirstOrDefault(l => l.LanguageId == languageIds[i]);
+
+            if (existing is null)
+            {
+                user.Languages.Add(new UserLanguage { UserId = user.Id, LanguageId = languageIds[i], Position = i });
+            }
+            else
+            {
+                existing.Position = i;
+            }
+        }
+    }
+
+    private static void SyncTravelInterests(User user, List<string> codes)
+    {
+        var toRemove = user.TravelInterests
+            .Where(ti => !codes.Contains(ti.TravelInterestCode))
+            .ToList();
+
+        foreach (var interest in toRemove)
+        {
+            user.TravelInterests.Remove(interest);
+        }
+
+        var currentCodes = user.TravelInterests.Select(ti => ti.TravelInterestCode).ToHashSet();
+
+        foreach (var code in codes.Where(c => !currentCodes.Contains(c)))
+        {
+            user.TravelInterests.Add(new UserTravelInterest { UserId = user.Id, TravelInterestCode = code });
+        }
+    }
+
+    internal List<string> NormalizeTravelInterestCodes(IEnumerable<string>? codes) =>
+        codes?
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct()
+            .ToList() ?? [];
+
+    internal async Task CheckIfUsernameIsAlreadyInUse(string username, CancellationToken ct)
+    {
+        if (await context.Users.AnyAsync(u => u.Username == username, ct))
+        {
+            throw new UsernameAlreadyExistsException(username);
+        }
+    }
+
+    internal async Task EnsureProfileDataIsValid(
+        Guid? countryId,
+        List<Guid> languageIds,
+        string? travelStyleCode,
+        List<string> travelInterestCodes,
+        CancellationToken ct)
+    {
+        if (countryId is { } id && !await context.Countries.AnyAsync(c => c.Id == id, ct))
+        {
+            throw new CountryNotFoundException(id);
+        }
+
+        if (travelStyleCode is not null
+            && !await context.TravelStyles.AnyAsync(s => s.Code == travelStyleCode, ct))
+        {
+            throw new TravelStyleNotFoundException(travelStyleCode);
+        }
+
+        if (languageIds.Count > 0)
+        {
+            var existingLanguageIds = await context.Languages
+                .Where(l => languageIds.Contains(l.Id))
+                .Select(l => l.Id)
+                .ToListAsync(ct);
+
+            var missingLanguageIds = languageIds.Except(existingLanguageIds).ToList();
+
+            if (missingLanguageIds.Count > 0)
+            {
+                throw new LanguageNotFoundException(missingLanguageIds);
+            }
+        }
+
+        if (travelInterestCodes.Count > 0)
+        {
+            var existingTravelInterestCodes = await context.TravelInterests
+                .Where(ti => travelInterestCodes.Contains(ti.Code))
+                .Select(ti => ti.Code)
+                .ToListAsync(ct);
+
+            var missingTravelInterestCodes = travelInterestCodes.Except(existingTravelInterestCodes).ToList();
+
+            if (missingTravelInterestCodes.Count > 0)
+            {
+                throw new TravelInterestNotFoundException(missingTravelInterestCodes);
+            }
+        }
     }
 }

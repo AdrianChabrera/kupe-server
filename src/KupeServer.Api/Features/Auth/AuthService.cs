@@ -6,7 +6,7 @@ using KupeServer.Api.Data;
 using KupeServer.Api.Features.Auth.Dtos;
 using KupeServer.Api.Features.Auth.Entities;
 using KupeServer.Api.Features.Auth.Exceptions;
-using KupeServer.Api.Features.Countries.Exceptions;
+using KupeServer.Api.Features.Users;
 using KupeServer.Api.Features.Users.Dtos;
 using KupeServer.Api.Features.Users.Entities;
 using KupeServer.Api.Features.Users.Enums;
@@ -23,7 +23,8 @@ public class AuthService(
     AppDbContext context,
     IConfiguration configuration,
     IPasswordHasher<User> passwordHasher,
-    IDataProtectionProvider dataProtectionProvider)
+    IDataProtectionProvider dataProtectionProvider,
+    UsersService usersService)
 {
     private static readonly TimeSpan RegistrationTokenLifetime = TimeSpan.FromMinutes(30);
 
@@ -69,19 +70,16 @@ public class AuthService(
         var pending = ReadRegistrationToken(request.RegistrationToken);
         var languageIds = request.LanguageIds?.Distinct().ToList() ?? [];
         var travelStyleCode = string.IsNullOrWhiteSpace(request.TravelStyleCode) ? null : request.TravelStyleCode.Trim();
-        var travelInterestCodes = NormalizeCodes(request.TravelInterestCodes);
+        var travelInterestCodes = usersService.NormalizeTravelInterestCodes(request.TravelInterestCodes);
 
-        await EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, travelInterestCodes, ct);
+        await usersService.CheckIfUsernameIsAlreadyInUse(request.Username, ct);
 
         if (await context.Users.AnyAsync(u => u.Email == pending.Email, ct))
         {
             throw EmailConflict(pending);
         }
 
-        if (await context.Users.AnyAsync(u => u.Username == request.Username, ct))
-        {
-            throw new UsernameAlreadyExistsException(request.Username);
-        }
+        await usersService.EnsureProfileDataIsValid(request.CountryId, languageIds, travelStyleCode, travelInterestCodes, ct);
 
         if (pending.ExternalIdentity is { } external
             && await context.ExternalIdentities.AnyAsync(i =>
@@ -153,62 +151,6 @@ public class AuthService(
             throw new InvalidRegistrationTokenException();
         }
     }
-
-    private async Task EnsureProfileDataIsValid(
-        Guid? countryId,
-        List<Guid> languageIds,
-        string? travelStyleCode,
-        List<string> travelInterestCodes,
-        CancellationToken ct)
-    {
-        if (countryId is { } id && !await context.Countries.AnyAsync(c => c.Id == id, ct))
-        {
-            throw new CountryNotFoundException(id);
-        }
-
-        if (travelStyleCode is not null
-            && !await context.TravelStyles.AnyAsync(s => s.Code == travelStyleCode, ct))
-        {
-            throw new TravelStyleNotFoundException(travelStyleCode);
-        }
-
-        if (languageIds.Count > 0)
-        {
-            var existingLanguageIds = await context.Languages
-                .Where(l => languageIds.Contains(l.Id))
-                .Select(l => l.Id)
-                .ToListAsync(ct);
-
-            var missingLanguageIds = languageIds.Except(existingLanguageIds).ToList();
-
-            if (missingLanguageIds.Count > 0)
-            {
-                throw new LanguageNotFoundException(missingLanguageIds);
-            }
-        }
-
-        if (travelInterestCodes.Count > 0)
-        {
-            var existingTravelInterestCodes = await context.TravelInterests
-                .Where(ti => travelInterestCodes.Contains(ti.Code))
-                .Select(ti => ti.Code)
-                .ToListAsync(ct);
-
-            var missingTravelInterestCodes = travelInterestCodes.Except(existingTravelInterestCodes).ToList();
-
-            if (missingTravelInterestCodes.Count > 0)
-            {
-                throw new TravelInterestNotFoundException(missingTravelInterestCodes);
-            }
-        }
-    }
-
-    private static List<string> NormalizeCodes(IEnumerable<string>? codes) =>
-        codes?
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c.Trim())
-            .Distinct()
-            .ToList() ?? [];
 
     private static Exception EmailConflict(PendingRegistrationDto pending) =>
         pending.IsExternal
