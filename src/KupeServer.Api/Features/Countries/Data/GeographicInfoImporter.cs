@@ -192,6 +192,15 @@ public static class GeoNamesImporter
             ON CONFLICT (place_id, language, name) DO UPDATE SET is_preferred = EXCLUDED.is_preferred;
             """, ct);
 
+        await Exec(conn, """
+            UPDATE country c SET capital_place_id = (
+                SELECT p.id FROM place p
+                WHERE p.country_id = c.id
+                AND (p.feature_code = 'PPLC' OR p.name = c.capital OR p.ascii_name = c.capital)
+                ORDER BY (p.feature_code = 'PPLC') DESC, p.population DESC
+                LIMIT 1);
+            """, ct);
+
         await Exec(conn, "ANALYZE place; ANALYZE place_name; ANALYZE country_language;", ct);
         Console.WriteLine("Done.");
     }

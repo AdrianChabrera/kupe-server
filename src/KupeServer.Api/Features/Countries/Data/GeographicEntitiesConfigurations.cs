@@ -19,6 +19,11 @@ public class CountryConfiguration : IEntityTypeConfiguration<Country>
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
         builder.HasIndex(x => x.GeonameId).IsUnique();
+
+        builder.HasOne(x => x.CapitalPlace)
+            .WithOne()
+            .HasForeignKey<Country>(x => x.CapitalPlaceId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

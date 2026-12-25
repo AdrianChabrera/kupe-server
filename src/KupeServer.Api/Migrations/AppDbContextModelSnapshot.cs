@@ -84,6 +84,10 @@ namespace KupeServer.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("capital");
 
+                    b.Property<Guid?>("CapitalPlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("capital_place_id");
+
                     b.Property<string>("Continent")
                         .HasMaxLength(2)
                         .HasColumnType("character(2)")
@@ -139,6 +143,10 @@ namespace KupeServer.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_country");
+
+                    b.HasIndex("CapitalPlaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_country_capital_place_id");
 
                     b.HasIndex("GeonameId")
                         .IsUnique()
@@ -727,6 +735,17 @@ namespace KupeServer.Api.Migrations
                         .HasConstraintName("fk_external_identities_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("KupeServer.Api.Features.Countries.Entities.Country", b =>
+                {
+                    b.HasOne("KupeServer.Api.Features.Countries.Entities.Place", "CapitalPlace")
+                        .WithOne()
+                        .HasForeignKey("KupeServer.Api.Features.Countries.Entities.Country", "CapitalPlaceId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_country_places_capital_place_id");
+
+                    b.Navigation("CapitalPlace");
                 });
 
             modelBuilder.Entity("KupeServer.Api.Features.Countries.Entities.CountryLanguage", b =>
