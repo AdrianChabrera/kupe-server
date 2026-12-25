@@ -8,13 +8,19 @@ namespace KupeServer.Api.Features.Countries;
 
 public class CountriesService(AppDbContext context)
 {
-    public async Task<List<CountryResponseDto>> findAllCountries(CancellationToken ct)
+    public IQueryable<Country> FindAllCountriesEntities()
     {
-        var countries = await context.Countries
-            .AsNoTracking()
+        return context.Countries
+            .AsNoTracking();
+    }
+
+    public async Task<List<CountryResponseDto>> GetAllCountries(CancellationToken ct)
+    {
+        var countries = await FindAllCountriesEntities()
             .OrderBy(c => c.Name)
             .Select(c => new CountryResponseDto(c.Id, c.Iso2, c.Name))
             .ToListAsync(ct);
+
         return countries;
     }
 

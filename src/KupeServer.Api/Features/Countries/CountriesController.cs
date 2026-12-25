@@ -10,7 +10,7 @@ public class CountriesController(CountriesService countriesService) : Controller
     [HttpGet]
     public async Task<ActionResult<List<CountryResponseDto>>> GetAllCountries(CancellationToken ct)
     {
-        var countries = await countriesService.findAllCountries(ct);
+        var countries = await countriesService.GetAllCountries(ct);
 
         return Ok(countries);
     }

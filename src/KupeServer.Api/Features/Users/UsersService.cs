@@ -1,3 +1,4 @@
+using KupeServer.Api.Common.Helpers;
 using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Countries.Exceptions;
@@ -12,7 +13,7 @@ namespace KupeServer.Api.Features.Users;
 
 public class UsersService(AppDbContext context, TripsService tripsService, CountriesService countriesService, TimeProvider timeProvider)
 {
-    private readonly DateOnly today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+    private readonly DateOnly today = timeProvider.Today();
 
     public async Task<List<string>> findAllTravelStyleCodes(CancellationToken ct)
     {
@@ -32,6 +33,36 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
             .Select(i => i.Code)
             .ToListAsync(ct);
         return travelInterestCodes;
+    }
+
+    public async Task<List<CountrydexEntryDto>> GetUserCountrydex(Guid userId, CancellationToken ct)
+    {
+        var countries = await tripsService.FindVisitedCountriesIso2Codes(userId, ct);
+        var countrydex = await countriesService.FindAllCountriesEntities()
+            .Select(c => new CountrydexEntryDto
+            {
+                CountryId = c.Id,
+                Iso2 = c.Iso2,
+                Name = c.Name,
+                Capital = c.Capital ?? "",
+                Continent = c.Continent ?? "",
+                Population = c.Population ?? 0,
+                CurrencyCode = c.CurrencyCode ?? "",
+                Visited = countries.Contains(c.Iso2)
+            })
+            .ToListAsync(ct);
+
+        AssignCountrydexNumbers(countrydex);
+
+        return countrydex;
+    }
+
+    private static void AssignCountrydexNumbers(List<CountrydexEntryDto> countrydex)
+    {
+        for (var i = 0; i < countrydex.Count; i++)
+        {
+            countrydex[i].DexNumber = i + 1;
+        }
     }
 
     public async Task<ProfileInfoDto> GetUserProfileInfo(Guid userId, CancellationToken ct)

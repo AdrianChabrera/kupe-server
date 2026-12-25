@@ -12,13 +12,13 @@ public class DestinationVisitResponseDto
     public DateOnly EndDate { get; set; }
     public DestinationStatus Status { get; set; }
 
-    public DestinationVisitResponseDto(TripDestination destination)
+    public DestinationVisitResponseDto(TripDestination destination, DestinationStatus status)
     {
         DestinationId = destination.Id;
         TripId = destination.TripId;
         TripName = destination.Trip.Name;
         StartDate = destination.StartDate;
         EndDate = destination.EndDate;
-        Status = DatesHelper.GetDestinationStatus(destination);
+        Status = status;
     }
 }

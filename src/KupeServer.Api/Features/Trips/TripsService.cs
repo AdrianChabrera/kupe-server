@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Trips;
 
-public class TripsService(AppDbContext context)
+public class TripsService(AppDbContext context, TimeProvider timeProvider)
 {
     internal async Task<TripDetailResponseDto> CreateTrip(TripEditCreateRequestDto request, Guid userId, CancellationToken ct)
     {
@@ -252,7 +252,7 @@ public class TripsService(AppDbContext context)
 
     internal async Task<IEnumerable<TripSummaryResponseDto>> ListTrips(Guid userId, CancellationToken ct)
     {
-        var trips = await FindTripEntities(userId, ct);
+        var trips = await FindTripEntitiesByUser(userId, ct);
         return trips.Select(t => new TripSummaryResponseDto(t));
     }
 
@@ -270,7 +270,7 @@ public class TripsService(AppDbContext context)
         return trips;
     }
 
-    private async Task<List<Trip>> FindTripEntities(Guid userId, CancellationToken ct) =>
+    private async Task<List<Trip>> FindTripEntitiesByUser(Guid userId, CancellationToken ct) =>
         await UserTrips(userId).ToListAsync(ct);
 
     internal async Task<IEnumerable<TripDestinationResponseDto>> ListTripDestinations(Guid tripId, Guid userId, CancellationToken ct, string? language = null)
@@ -352,15 +352,29 @@ public class TripsService(AppDbContext context)
             .GroupBy(td => td.PlaceId)
             .Select(g => new VisitedDestinationResponseDto(
                 g.First(),
-                DatesHelper.GetDestinationStatus(g.First())
+                DatesHelper.GetDestinationStatus(g.First(), timeProvider)
             ));
+    }
+
+    internal async Task<List<string>> FindVisitedCountriesIso2Codes(Guid userId, CancellationToken ct)
+    {
+        var iso2Codes = await UserTrips(userId)
+            .SelectMany(t => t.Destinations)
+                .Where(d => d.StartDate <= timeProvider.Today())
+            .Select(d => d.Place.Country.Iso2)
+            .Distinct()
+            .OrderBy(iso2 => iso2)
+            .ToListAsync(ct);
+
+        return iso2Codes;
     }
 
     internal async Task<IEnumerable<DestinationVisitResponseDto>> GetDestinationVisits(Guid placeId, Guid userId, CancellationToken ct)
     {
         var destinations = await FindTripDestinationEntitiesByUserAndPlace(userId, placeId, ct, null);
 
-        return destinations.Select(td => new DestinationVisitResponseDto(td));
+        return destinations.Select(td => new DestinationVisitResponseDto(
+            td, DatesHelper.GetDestinationStatus(td, timeProvider)));
     }
     private static void CheckIfDestinationDatesAreOneAfterAnother(ITripDestinationRequestDto request)
     {

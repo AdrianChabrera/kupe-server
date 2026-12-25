@@ -46,6 +46,17 @@ public class UsersController(UsersService usersService, ICurrentUser currentUser
     }
 
     [Authorize]
+    [HttpGet("me/countrydex")]
+    public async Task<ActionResult<List<CountrydexEntryDto>>> GetUserCountrydex(CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+
+        var countrydex = await usersService.GetUserCountrydex(userId, ct);
+
+        return StatusCode(StatusCodes.Status200OK, countrydex);
+    }
+
+    [Authorize]
     [HttpPut("me")]
     public async Task<IActionResult> EditUserProfile(EditProfileRequestDto request, CancellationToken ct)
     {
