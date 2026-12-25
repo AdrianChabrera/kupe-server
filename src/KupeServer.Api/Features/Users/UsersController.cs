@@ -47,11 +47,12 @@ public class UsersController(UsersService usersService, ICurrentUser currentUser
 
     [Authorize]
     [HttpGet("me/countrydex")]
-    public async Task<ActionResult<List<CountrydexEntryDto>>> GetUserCountrydex(CancellationToken ct)
+    public async Task<ActionResult<List<CountrydexEntryDto>>> GetUserCountrydex(
+        CancellationToken ct, [FromQuery] string language = "en")
     {
         var userId = currentUser.Id;
 
-        var countrydex = await usersService.GetUserCountrydex(userId, ct);
+        var countrydex = await usersService.GetUserCountrydex(userId, ct, language);
 
         return StatusCode(StatusCodes.Status200OK, countrydex);
     }

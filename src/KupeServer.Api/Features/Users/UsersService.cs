@@ -35,16 +35,22 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
         return travelInterestCodes;
     }
 
-    public async Task<List<CountrydexEntryDto>> GetUserCountrydex(Guid userId, CancellationToken ct)
+    public async Task<List<CountrydexEntryDto>> GetUserCountrydex(Guid userId, CancellationToken ct, string? language)
     {
         var countries = await tripsService.FindVisitedCountriesIso2Codes(userId, ct);
+        var placeNames = countriesService.PlaceNamesByPreference(language);
+
         var countrydex = await countriesService.FindAllCountriesEntities()
             .Select(c => new CountrydexEntryDto
             {
                 CountryId = c.Id,
                 Iso2 = c.Iso2,
                 Name = c.Name,
-                Capital = c.Capital ?? "",
+                Capital = c.CapitalPlace == null ? null :
+                    placeNames
+                        .Where(pn => pn.PlaceId == c.CapitalPlaceId)
+                        .Select(pn => pn.Name)
+                        .FirstOrDefault() ?? c.CapitalPlace.Name,
                 Continent = c.Continent ?? "",
                 Population = c.Population ?? 0,
                 CurrencyCode = c.CurrencyCode ?? "",

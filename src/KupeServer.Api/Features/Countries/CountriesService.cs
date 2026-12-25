@@ -67,20 +67,32 @@ public class CountriesService(AppDbContext context)
 
         if (!string.IsNullOrWhiteSpace(language)) 
         {
-            var lang = NormalizeLanguage(language);
-
-            var localized = await context.PlaceNames.AsNoTracking()
-                .Where(pn => pn.PlaceId == id && pn.Language == lang)
-                .OrderByDescending(pn => pn.IsPreferred)
-                .ThenBy(pn => pn.Name)
-                .Select(pn => pn.Name)
-                .FirstOrDefaultAsync(ct);
-
-            name = localized ?? place.Name;
+            name = await FindPlaceTranslatedName(place, language, ct);
         }
 
         return new PlaceDetailResponseDto(place, name);
     }
+
+    internal async Task<string> FindPlaceTranslatedName(Place place, string? language, CancellationToken ct)
+    {
+        var localized = await PlaceNamesByPreference(language)
+            .Where(pn => pn.PlaceId == place.Id)
+            .Select(pn => pn.Name)
+            .FirstOrDefaultAsync(ct);
+
+        return localized ?? place.Name;
+    }
+
+    internal IQueryable<PlaceName> PlaceNamesByPreference(string? language)
+    {
+        var lang = NormalizeLanguage(language);
+
+        return context.PlaceNames.AsNoTracking()
+            .Where(pn => pn.Language == lang)
+            .OrderByDescending(pn => pn.IsPreferred)
+            .ThenBy(pn => pn.Name);
+    }
+
     private const string LikeEscape = "\\";
 
     internal async Task<List<PlaceSummaryResponseDto>> ListPlaces(
