@@ -44,6 +44,7 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
             .ToLookup(s => s.CountryIso2);
 
         var countrydex = await countriesService.FindAllCountriesEntities()
+            .OrderBy(c => c.Iso2)
             .Select(c => new CountrydexEntryDto
             {
                 CountryId = c.Id,
