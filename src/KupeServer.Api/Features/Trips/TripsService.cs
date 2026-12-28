@@ -1,10 +1,10 @@
 using KupeServer.Api.Common.Helpers;
 using KupeServer.Api.Data;
+using KupeServer.Api.Features.Countries.Entities;
 using KupeServer.Api.Features.Trips.Dtos;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Trips.Enums;
 using KupeServer.Api.Features.Trips.Exceptions;
-using KupeServer.Api.Features.Users.Dtos;
 using Microsoft.EntityFrameworkCore;
 
 namespace KupeServer.Api.Features.Trips;
@@ -376,6 +376,29 @@ public class TripsService(AppDbContext context, TimeProvider timeProvider)
         return destinations.Select(td => new DestinationVisitResponseDto(
             td, DatesHelper.GetDestinationStatus(td, timeProvider)));
     }
+
+    internal Task<List<VisitedStampData>> FindVisitedStampData(
+        Guid userId, IQueryable<PlaceName> placeNames, CancellationToken ct)
+    {
+        var today = timeProvider.Today();
+
+        return UserTrips(userId)
+            .SelectMany(t => t.Destinations)
+            .Where(d => d.StartDate <= today)
+            .OrderBy(d => d.StartDate)
+            .Select(d => new VisitedStampData(
+                d.Id,
+                d.PlaceId,
+                d.Place.Country.Iso2,
+                placeNames
+                    .Where(pn => pn.PlaceId == d.PlaceId)
+                    .Select(pn => pn.Name)
+                    .FirstOrDefault() ?? d.Place.Name,
+                d.StartDate,
+                d.EndDate))
+            .ToListAsync(ct);
+    }
+
     private static void CheckIfDestinationDatesAreOneAfterAnother(ITripDestinationRequestDto request)
     {
         if (request.StartDate > request.EndDate)

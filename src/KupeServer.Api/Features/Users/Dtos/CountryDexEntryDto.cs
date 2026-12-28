@@ -11,4 +11,12 @@ public class CountrydexEntryDto
     public long? Population { get; set; }
     public string? CurrencyCode { get; set; }
     public bool Visited { get; set; }
+    public DestinationStamp[] DestinationStamps { get; set; } = [];
+}
+
+public class DestinationStamp
+{
+    public Guid PlaceId { get; set; }
+    public string PlaceName { get; set; } = string.Empty;
+    public int Year { get; set; }
 }

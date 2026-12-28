@@ -3,6 +3,7 @@ using KupeServer.Api.Data;
 using KupeServer.Api.Features.Countries;
 using KupeServer.Api.Features.Countries.Exceptions;
 using KupeServer.Api.Features.Trips;
+using KupeServer.Api.Features.Trips.Dtos;
 using KupeServer.Api.Features.Trips.Entities;
 using KupeServer.Api.Features.Users.Dtos;
 using KupeServer.Api.Features.Users.Entities;
@@ -37,8 +38,10 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
 
     public async Task<List<CountrydexEntryDto>> GetUserCountrydex(Guid userId, CancellationToken ct, string? language)
     {
-        var countries = await tripsService.FindVisitedCountriesIso2Codes(userId, ct);
         var placeNames = countriesService.PlaceNamesByPreference(language);
+
+        var stamps = (await tripsService.FindVisitedStampData(userId, placeNames, ct))
+            .ToLookup(s => s.CountryIso2);
 
         var countrydex = await countriesService.FindAllCountriesEntities()
             .Select(c => new CountrydexEntryDto
@@ -53,11 +56,11 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
                         .FirstOrDefault() ?? c.CapitalPlace.Name,
                 Continent = c.Continent ?? "",
                 Population = c.Population ?? 0,
-                CurrencyCode = c.CurrencyCode ?? "",
-                Visited = countries.Contains(c.Iso2)
+                CurrencyCode = c.CurrencyCode ?? ""
             })
             .ToListAsync(ct);
 
+        AssignCountrydexStamps(countrydex, stamps);
         AssignCountrydexNumbers(countrydex);
 
         return countrydex;
@@ -68,6 +71,26 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
         for (var i = 0; i < countrydex.Count; i++)
         {
             countrydex[i].DexNumber = i + 1;
+        }
+    }
+
+    private static void AssignCountrydexStamps(List<CountrydexEntryDto> countrydex, ILookup<string, VisitedStampData> stamps)
+    {
+        foreach (var entry in countrydex)
+        {
+            entry.DestinationStamps = stamps[entry.Iso2]
+                .OrderByDescending(s => s.StartDate)
+                .DistinctBy(s => s.PlaceId)
+                .Reverse()
+                .Select(s => new DestinationStamp
+                {
+                    PlaceId = s.PlaceId,
+                    PlaceName = s.PlaceName,
+                    Year = DatesHelper.GetMajorityYearFromRange(s.StartDate, s.EndDate)
+                })
+                .ToArray();
+
+            entry.Visited = entry.DestinationStamps.Length > 0;
         }
     }
 

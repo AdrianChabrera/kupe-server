@@ -85,7 +85,7 @@ public class CountriesService(AppDbContext context)
 
     internal IQueryable<PlaceName> PlaceNamesByPreference(string? language)
     {
-        var lang = NormalizeLanguage(language);
+        var lang = TranslationHelper.NormalizeLanguage(language);
 
         return context.PlaceNames.AsNoTracking()
             .Where(pn => pn.Language == lang)
@@ -103,7 +103,7 @@ public class CountriesService(AppDbContext context)
         var contains = $"%{term}%";
         var prefix = $"{term}%";
 
-        var lang = NormalizeLanguage(request.Language) ?? string.Empty;
+        var lang = TranslationHelper.NormalizeLanguage(request.Language) ?? string.Empty;
 
         var matchingIds = context.Places
             .Where(p => EF.Functions.ILike(p.Name, contains, LikeEscape)
@@ -143,11 +143,4 @@ public class CountriesService(AppDbContext context)
 
         return countriesCount;
     }
-
-    private static string? NormalizeLanguage(string? language) =>
-        string.IsNullOrWhiteSpace(language)
-            ? null
-            : language.Split('-', '_')[0].Trim().ToLowerInvariant();
-
-
 }
