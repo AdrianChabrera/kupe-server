@@ -32,7 +32,7 @@ public class CountriesController(CountriesService countriesService) : Controller
     }
 
     [HttpGet("places")]
-    public async Task<ActionResult<List<PlaceSummaryResponseDto>>> ListPlaces([FromQuery] PlaceSearchRequestDto request, CancellationToken ct)
+    public async Task<ActionResult<List<PlacePageResponseDto>>> ListPlaces([FromQuery] PlaceSearchRequestDto request, CancellationToken ct)
     {
         var places = await countriesService.ListPlaces(request,ct);
         return Ok(places);

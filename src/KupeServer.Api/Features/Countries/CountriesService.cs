@@ -95,7 +95,7 @@ public class CountriesService(AppDbContext context)
 
     private const string LikeEscape = "\\";
 
-    internal async Task<List<PlaceSummaryResponseDto>> ListPlaces(
+    internal async Task<PlacePageResponseDto> ListPlaces(
         PlaceSearchRequestDto request, CancellationToken ct)
     {
         var term = SearchHelper.EscapeLike(request.Query.Trim());
@@ -113,7 +113,7 @@ public class CountriesService(AppDbContext context)
                 .Where(n => EF.Functions.ILike(n.Name, contains, LikeEscape))
                 .Select(n => n.PlaceId));
 
-        return await context.Places
+        var places = await context.Places
             .AsNoTracking()
             .Where(p => matchingIds.Contains(p.Id))
             .OrderBy(p =>
@@ -128,7 +128,8 @@ public class CountriesService(AppDbContext context)
                 4)
             .ThenByDescending(p => p.Population)
             .ThenBy(p => p.Id)
-            .Take(request.Limit)
+            .Skip(request.Offset)
+            .Take(request.Limit + 1)
             .Select(p => new PlaceSummaryResponseDto
             {
                 Id = p.Id,
@@ -143,6 +144,10 @@ public class CountriesService(AppDbContext context)
                 Lon = p.Lon
             })
             .ToListAsync(ct);
+
+        return new PlacePageResponseDto(
+            places.Take(request.Limit).ToList(),
+            places.Count > request.Limit);
     }
 
     internal async Task<int> FindNumberOfCountries(CancellationToken ct)
