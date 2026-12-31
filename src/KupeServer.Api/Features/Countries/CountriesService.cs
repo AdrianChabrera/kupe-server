@@ -116,8 +116,16 @@ public class CountriesService(AppDbContext context)
         return await context.Places
             .AsNoTracking()
             .Where(p => matchingIds.Contains(p.Id))
-            .OrderBy(p => EF.Functions.ILike(p.Name, prefix, LikeEscape)
-                    || EF.Functions.ILike(p.AsciiName, prefix, LikeEscape) ? 0 : 1)
+            .OrderBy(p =>
+                p.Names.Any(n => n.Language == lang
+                    && EF.Functions.ILike(n.Name, prefix, LikeEscape)) ? 0 :
+                p.Names.Any(n => n.Language == lang
+                    && EF.Functions.ILike(n.Name, contains, LikeEscape)) ? 1 :
+                EF.Functions.ILike(p.Name, prefix, LikeEscape)
+                    || EF.Functions.ILike(p.AsciiName, prefix, LikeEscape) ? 2 :
+                EF.Functions.ILike(p.Name, contains, LikeEscape)
+                    || EF.Functions.ILike(p.AsciiName, contains, LikeEscape) ? 3 :
+                4)
             .ThenByDescending(p => p.Population)
             .ThenBy(p => p.Id)
             .Take(request.Limit)
