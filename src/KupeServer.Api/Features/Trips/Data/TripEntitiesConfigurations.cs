@@ -27,6 +27,7 @@ public class CompanionConfiguration : IEntityTypeConfiguration<Companion>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
         builder.HasIndex(x => x.UserId);
         builder.HasIndex(x => new { x.TripId, x.UserId }).IsUnique();
@@ -55,6 +56,7 @@ public class TripDestinationConfiguration : IEntityTypeConfiguration<TripDestina
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
 
         builder.HasOne(x => x.Trip)
             .WithMany(x => x.Destinations)

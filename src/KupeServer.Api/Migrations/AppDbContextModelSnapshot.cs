@@ -368,6 +368,12 @@ namespace KupeServer.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("trip_id");
 
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -460,6 +466,12 @@ namespace KupeServer.Api.Migrations
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid")
                         .HasColumnName("trip_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("pk_trip_destination");
