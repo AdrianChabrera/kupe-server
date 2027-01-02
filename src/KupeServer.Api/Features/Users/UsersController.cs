@@ -68,4 +68,15 @@ public class UsersController(UsersService usersService, ICurrentUser currentUser
         return NoContent();
     }
 
+    [Authorize]
+    [HttpDelete("me")]
+    public async Task<IActionResult> DeleteUserProfile(CancellationToken ct)
+    {
+        var userId = currentUser.Id;
+
+        await usersService.DeleteUserProfile(userId, ct);
+
+        return NoContent();
+    }
+
 }

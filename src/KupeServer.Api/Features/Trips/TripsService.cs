@@ -399,6 +399,19 @@ public class TripsService(AppDbContext context, TimeProvider timeProvider)
             .ToListAsync(ct);
     }
 
+    internal async Task RemoveUserFromAllTrips(Guid userId, CancellationToken ct)
+    {
+        await AcquireUserLockAsync(userId, ct);
+
+        await context.Trips
+            .Where(t => t.Companions.Any(c => c.UserId == userId && c.Role == CompanionRole.Owner))
+            .ExecuteDeleteAsync(ct);
+
+        await context.Companions
+            .Where(c => c.UserId == userId)
+            .ExecuteDeleteAsync(ct);
+    }
+
     private static void CheckIfDestinationDatesAreOneAfterAnother(ITripDestinationRequestDto request)
     {
         if (request.StartDate > request.EndDate)

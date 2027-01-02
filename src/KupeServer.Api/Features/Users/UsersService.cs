@@ -230,6 +230,21 @@ public class UsersService(AppDbContext context, TripsService tripsService, Count
         }
     }
 
+    internal async Task DeleteUserProfile(Guid userId, CancellationToken ct)
+    {
+        await using var tx = await context.Database.BeginTransactionAsync(ct);
+
+        await tripsService.RemoveUserFromAllTrips(userId, ct);
+
+        var deleted = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(ct);
+
+        if (deleted == 0) throw new KeyNotFoundException($"User with id {userId} not found");
+
+        await tx.CommitAsync(ct);
+    }
+
     internal List<string> NormalizeTravelInterestCodes(IEnumerable<string>? codes) =>
         codes?
             .Where(c => !string.IsNullOrWhiteSpace(c))
